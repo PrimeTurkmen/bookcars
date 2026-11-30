@@ -183,30 +183,33 @@ export class TarsClient {
    * dedupes by did until meta.hits is satisfied or a page adds nothing new.
    */
   async listVehicles(size = 500): Promise<TarsVehicle[]> {
-    let first: TarsListResponse<TarsVehicle>;
+    const seen = new Map<string, TarsVehicle>();
+    const add = (res: TarsListResponse<TarsVehicle>) => { for (const v of res.data ?? []) seen.set(v.did ?? v.sourceKey, v); };
+
+    // Path-style sizing first (as the frontend does for rentals). Observed 2026-11-30: it
+    // answers 200 with an EMPTY list for vehicles, so an empty or failed answer falls back
+    // to the bare endpoint, which pages 10 at a time via ?p= and reports meta.hits.
+    let sized: TarsListResponse<TarsVehicle> | null = null;
     try {
-      first = await this.get<TarsListResponse<TarsVehicle>>(
-        `/api/agencies/${this.orgDid}/vehicles/${size}`,
-      );
+      sized = await this.get<TarsListResponse<TarsVehicle>>(`/api/agencies/${this.orgDid}/vehicles/${size}`);
     } catch (e) {
       if (e instanceof TarsSessionExpiredError) throw e;
-      // Path-style sizing unsupported → bare endpoint (probe default: 10/page).
-      first = await this.get<TarsListResponse<TarsVehicle>>(`/api/agencies/${this.orgDid}/vehicles`);
     }
+    if (sized) add(sized);
+    const usePath = seen.size > 0;
+    const base = usePath ? `/api/agencies/${this.orgDid}/vehicles/${size}` : `/api/agencies/${this.orgDid}/vehicles`;
+    let hits = sized?.meta?.hits ?? 0;
+    if (!usePath) {
+      const first = await this.get<TarsListResponse<TarsVehicle>>(base);
+      add(first);
+      hits = first.meta?.hits ?? seen.size;
+    }
+    hits = hits || seen.size;
 
-    const seen = new Map<string, TarsVehicle>();
-    for (const v of first.data ?? []) seen.set(v.did ?? v.sourceKey, v);
-    const hits = first.meta?.hits ?? seen.size;
-
-    // If the first page already satisfied hits, done. Otherwise page defensively:
-    // even though probes showed paging params ignored, follow meta.hits and stop
-    // as soon as a page contributes nothing new (ignored params → same page).
-    for (let page = 2; seen.size < hits && page <= 50; page++) {
+    // Follow meta.hits; stop as soon as a page contributes nothing new.
+    for (let page = 2; seen.size < hits && page <= 100; page++) {
       const before = seen.size;
-      const res = await this.get<TarsListResponse<TarsVehicle>>(
-        `/api/agencies/${this.orgDid}/vehicles/${size}?p=${page}`,
-      );
-      for (const v of res.data ?? []) seen.set(v.did ?? v.sourceKey, v);
+      add(await this.get<TarsListResponse<TarsVehicle>>(`${base}?p=${page}`));
       if (seen.size === before) break;
     }
     return [...seen.values()];
