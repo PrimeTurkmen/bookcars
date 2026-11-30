@@ -324,7 +324,9 @@ export async function closeTarsContract(tenantId: string, tenantSlug: string, re
       .innerJoin(vehicle, eq(vehicle.id, rental.vehicleId))
       .where(eq(rental.id, rentalId)).limit(1);
     if (!row) throw new Error("Rental not found");
-    if (row.rental.status !== "active") throw new Error("Only an active rental can be closed in TARS");
+    // A rental already returned in the CRM can still be open in TARS (returned before TARS closure existed).
+    if (row.rental.status !== "active" && row.rental.status !== "returned") throw new Error("Only an active or returned rental can be closed in TARS");
+    if (row.rental.tarsStatus === "CLOSED") throw new Error("This contract is already closed in TARS");
     if (!row.rental.tarsDocumentNumber) throw new Error("Link the rental to a TARS document before closing it");
     if (!row.rental.contractUrl) throw new Error("Sync and download the existing TARS contract PDF before closing it");
     if (!row.vin) throw new Error("Vehicle VIN is required for TARS closure");
@@ -345,6 +347,9 @@ export async function closeTarsContract(tenantId: string, tenantSlug: string, re
   try {
     const result = await runBrowserClosure(closure, dryRun);
     await withDrizzleTenant(home, async (tx) => {
+      if (result.status === "succeeded") {
+        await tx.update(rental).set({ tarsStatus: "CLOSED", tarsClosedAt: new Date(), updatedAt: new Date() }).where(eq(rental.id, rentalId));
+      }
       await tx.insert(auditEvent).values({
         tenantId: home,
         actorId,

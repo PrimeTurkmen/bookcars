@@ -77,7 +77,9 @@ export async function sendDueChargeStatements(home: string, tenantSlug: string, 
   if (!policy.enabled) return { sent: 0, errors: [], disabled: true };
   let sent = 0;
   const errors: string[] = [];
-  for (const final of [false, true]) {
+  // Owner decision 2026-11-30: the customer gets one updated bill at car return.
+  // Interim 15-day statements are not sent; Salik is settled at return, never by blocking.
+  for (const final of [true]) {
     const candidates = await statementChargesDue(home, now, final, policy.after);
     for (const candidate of candidates) {
       if (!final && !statementIsDue(candidate.startDate, candidate.statementCount, now)) continue;

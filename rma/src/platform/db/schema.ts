@@ -1061,6 +1061,9 @@ export const rental = tenantTable(
     // TARS contract identity (0080, e.g. "55606-3350") — the TARS sync
     // (integrations/tars) upserts on it; unique per tenant.
     tarsDocumentNumber: text("tars_document_number"),
+    // Raw TARS contract status (ACTIVE | CLOSED) as last verified against TARS; null = never verified.
+    tarsStatus: text("tars_status"),
+    tarsClosedAt: timestamp("tars_closed_at", { withTimezone: true }),
     tarsSubmissionStatus: text("tars_submission_status").notNull().default("not_started"),
     tarsSubmissionHash: text("tars_submission_hash"),
     tarsSubmissionPayload: jsonb("tars_submission_payload"),
@@ -1124,6 +1127,25 @@ export const rentalCharge = tenantTable(
     index("rental_charge_vehicle_time_idx").on(t.tenantId, t.vehicleId, t.occurredAt),
     index("rental_charge_outstanding_idx").on(t.tenantId, t.status, t.paymentDueAt),
     uniqueIndex("rental_charge_external_uniq").on(t.tenantId, t.kind, t.externalId),
+  ],
+);
+
+/** Who really had the car inside one rental/TARS contract. `endAt` null = until the rental ends. */
+export const rentalActualRenter = tenantTable(
+  "rental_actual_renter",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "cascade" }),
+    rentalId: uuid("rental_id").notNull().references(() => rental.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").notNull().references(() => customer.id),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t: TenantExtraColumns) => [
+    index("rental_actual_renter_rental_idx").on(t.tenantId, t.rentalId, t.startAt),
   ],
 );
 

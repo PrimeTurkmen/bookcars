@@ -66,7 +66,12 @@ export interface TarsLoginOptions {
  */
 export async function loginWithPlaywright(opts: TarsLoginOptions): Promise<TarsCookie[]> {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: opts.headless ?? true, channel: "chrome" });
+  // TARS_CHROME_PATH points at a full Chrome binary on hosts without a system Chrome
+  // channel (the RMA VDS uses the Chrome that agent-browser installed).
+  const chromePath = process.env.TARS_CHROME_PATH?.trim();
+  const browser = await chromium.launch(chromePath
+    ? { headless: opts.headless ?? true, executablePath: chromePath, args: ["--no-sandbox"] }
+    : { headless: opts.headless ?? true, channel: "chrome" });
   try {
     const ctx = await browser.newContext({
       userAgent:
@@ -134,20 +139,27 @@ export async function loginWithPlaywright(opts: TarsLoginOptions): Promise<TarsC
       throw new Error(`TARS login: OTP was not accepted: ${text.slice(0, 500)}`);
     }
 
-    // Consent page, if shown.
-    for (let i = 0; i < 3 && !page.url().includes("tars.rta.ae"); i++) {
+    // Consent page, if shown. Its confirm control has changed wording before, so match a
+    // set of affirmative labels on any button-like element and fall back to submitting
+    // the page's form.
+    for (let i = 0; i < 4 && !page.url().includes("tars.rta.ae"); i++) {
       const approve = page
-        .locator('button:has-text("Allow"), button:has-text("Approve"), input[type="submit"]:visible')
+        .locator('button:visible, input[type="submit"]:visible, input[type="button"]:visible, a[role="button"]:visible, a.btn:visible')
+        .filter({ hasText: /allow|approve|accept|agree|continue|confirm|proceed|yes/i })
         .first();
-      if (await approve.count()) {
-        await approve.click().catch(() => {});
-        await page.waitForTimeout(5000);
-      } else break;
+      const valued = page.locator('input[type="submit"]:visible, input[type="button"]:visible').first();
+      if (await approve.count()) await approve.click().catch(() => {});
+      else if (await valued.count()) await valued.click().catch(() => {});
+      else if (page.url().includes("consent")) await page.evaluate(() => { (document.forms[0] as HTMLFormElement | undefined)?.submit(); }).catch(() => {});
+      else break;
+      await page.waitForTimeout(5000);
     }
     await page.waitForTimeout(3000);
 
     if (!page.url().includes("tars.rta.ae")) {
-      throw new Error(`TARS login: ended on ${page.url()} instead of tars.rta.ae — login failed`);
+      const controls = await page.locator("button, input[type=submit], input[type=button], a").evaluateAll((nodes) =>
+        nodes.map((node) => `${node.tagName}:${(node as HTMLElement).innerText || (node as HTMLInputElement).value || ""}`.trim().slice(0, 40)).filter((label) => label.length > 3).slice(0, 25)).catch(() => []);
+      throw new Error(`TARS login: ended on ${page.url().split("?")[0]} instead of tars.rta.ae — login failed. Controls: ${controls.join(" | ")}`);
     }
 
     const cookies = (await ctx.cookies("https://tars.rta.ae")) as TarsCookie[];

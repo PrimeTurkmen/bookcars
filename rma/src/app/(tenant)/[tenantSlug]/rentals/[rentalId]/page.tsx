@@ -4,6 +4,7 @@ import { auth } from "@/platform/auth";
 import { getTenantBySlug } from "@/platform/auth/tenant";
 import { getRentalWithDetails } from "@/modules/rental/queries";
 import { RentalDetail } from "@/components/rental/RentalDetail";
+import { getActualRenters } from "@/modules/rental-charges/actual-renter-actions";
 import ReturnChecklist from "@/components/returns/ReturnChecklist";
 import { Card } from "@/components/ui";
 import { MessageSquare } from "lucide-react";
@@ -23,6 +24,8 @@ export default async function RentalDetailPage({ params }: Props) {
 
   const data = await getRentalWithDetails(t.id, rentalId);
   if (!data) notFound();
+  const actualRenters = await getActualRenters(t.id, rentalId);
+  const renterNames = new Map(actualRenters.map((period) => [period.customerId, period.customerName]));
 
   const canConfirm = (t.roles ?? []).some((r) => ["sales", "sales_manager", "general_manager", "tenant_admin", "platform_admin"].includes(r));
   const canEditPayments = (t.roles ?? []).some((r) => ["tenant_admin", "platform_admin"].includes(r));
@@ -46,7 +49,8 @@ export default async function RentalDetailPage({ params }: Props) {
         liveVehicleOdometerAt={data.liveVehicleOdometerAt}
         odometerPhotos={data.odometerPhotos}
         payments={data.payments}
-        charges={data.charges.map((charge) => ({ charge, customerName: data.customerName ?? "Customer", plate: data.vehiclePlate ?? "—" }))}
+        charges={data.charges.map((charge) => ({ charge, customerName: renterNames.get(charge.customerId) ?? data.customerName ?? "Customer", plate: data.vehiclePlate ?? "—" }))}
+        actualRenters={actualRenters}
         actorId={session.user.id}
         canConfirm={canConfirm}
         canEditPayments={canEditPayments}

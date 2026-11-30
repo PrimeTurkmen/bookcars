@@ -29,6 +29,8 @@ import { BOOKING_BASIS_LABEL } from "@/modules/rental/booking";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { calculateMileageUsage } from "@/modules/rental/mileage";
 import { calculateReturnCharges } from "@/modules/rental/return-charges";
+import { ActualRenterPanel, type ActualRenterRow } from "@/components/rental/ActualRenterPanel";
+import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 import { rentalPricingDays } from "@/modules/rental/pricing";
 import {
   Play,
@@ -45,8 +47,7 @@ import {
   StickyNote,
   FileText,
   Star,
-  Images,
-} from "lucide-react";
+  Images, Users } from "lucide-react";
 
 type Rental = {
   id: string;
@@ -85,6 +86,7 @@ type Rental = {
   salesAgentId?: string | null;
   contractUrl?: string | null;
   tarsDocumentNumber?: string | null;
+  tarsStatus?: string | null;
   tarsSubmissionStatus?: string;
   tarsSubmissionHash?: string | null;
   tarsSubmissionPayload?: unknown;
@@ -137,6 +139,7 @@ export function RentalDetail({
   odometerPhotos,
   payments: initialPayments,
   charges,
+  actualRenters,
   actorId,
   canConfirm = false,
   canEditPayments = false,
@@ -162,6 +165,7 @@ export function RentalDetail({
   odometerPhotos: RentalOdometerPhoto[];
   payments: Payment[];
   charges: Array<{ charge: typeof rentalCharge.$inferSelect; customerName: string; plate: string }>;
+  actualRenters: ActualRenterRow[];
   actorId?: string;
   canConfirm?: boolean;
   canEditPayments?: boolean;
@@ -367,6 +371,7 @@ export function RentalDetail({
               <span className={r.status === "cancelled" ? "line-through" : undefined}>{r.status}</span>
             </Badge>
             <Badge tone="brand">{BOOKING_BASIS_LABEL[r.bookingBasis ?? "booked"] ?? "Booked"}</Badge>
+            <TarsStateBadge status={r.status} tarsDocumentNumber={r.tarsDocumentNumber} tarsStatus={r.tarsStatus} />
           </div>
           <p className="mt-0.5 text-sm text-ink-2">
             {customerName} · {customerPhone} · {vehicleLabel}
@@ -524,7 +529,12 @@ export function RentalDetail({
       </Card>
 
       <Card className="mt-5">
-        <CardHeader title="Fines, Salik & paid parking" count={charges.length} icon={<Receipt className="h-3.5 w-3.5" />} />
+        <CardHeader title="Who actually has the car" count={actualRenters.length} icon={<Users className="h-3.5 w-3.5" />} />
+        <div className="p-4"><ActualRenterPanel tenantId={tenantId} tenantSlug={tenantSlug} rentalId={r.id} contractHolder={customerName ?? "Contract holder"} periods={actualRenters} canManage={canConfirm} /></div>
+      </Card>
+
+      <Card className="mt-5">
+        <CardHeader title="Fines & Salik" count={charges.length} icon={<Receipt className="h-3.5 w-3.5" />} />
         <div className="p-4"><ChargesBoard tenantId={tenantId} tenantSlug={tenantSlug} charges={charges} allowEntry={false} /></div>
       </Card>
 
