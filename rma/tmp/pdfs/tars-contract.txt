@@ -1,0 +1,226 @@
+2026
+
+Vehicle Rental Contract
+
+2026-11-16
+
+Date
+
+18:30
+
+‫اﻟﺘﺎرﻳﺦ‬
+
+Model:
+Color:
+Plate Number:
+Departure Km:
+Daily Km Limit:
+Over KM Limit Charge:
+Departure Patrol:
+Order Type:
+Rate:
+
+Mercedes
+CLA 250
+black
+31235 GG
+8115
+150
+3 /km
+100 %
+weekly
+AED /
+2000
+
+Agreed return
+
+‫رﻗﻢ اﻟﻌﻘﺪ‬
+
+:‫ اﻟﻠﻮن‬Date of Birth:
+:‫ رﻗﻢ اﻟﻠﻮﺣﺔ‬Mobile:
+:Km ‫ ﻋﻨﺪ اﻟﻤﻐﺎدرة‬Home Address:
+:‫ ﻛﻢ اﻟﻴﻮﻣﻲ اﻟﻤﺴﻤﻮح‬License Number:
+
+:‫ ﺗﺠﺎوز ﺣﺪ ﻛﻢ اﻟﻤﺴﻤﻮح‬License Issued by:
+:‫ اﻟﻮﻗﻮد ﻋﻨﺪ اﻟﻤﻐﺎدرة‬License Issued date:
+
+weekly
+
+2026-11-16
+2026-11-24
+
+18:30
+18:30
+
+2019-11-13
+2034-11-13
+23AR00696
+2023-11-13
+2033-11-12
+
+:‫ ﻧﻮع اﻟﻌﻘﺪ‬License Expiry Date:
+
+:‫ اﻟﺴﻌﺮ‬Passport Number:
+:‫ ﺗﺎرﻳﺦ اﻟﻤﻐﺎدرة‬Passport Issued Date:
+:‫ اﻟﻌﻮدة اﻟﻤﺘﻔﻖ ﻋﻠﻴﻬﺎ‬Passport Expiry Date:
+
+:‫ ﺗﺎرﻳﺦ اﻟﻌﻮدة‬Identity Card Number:
+
+Identity Card Expiry Date:
+‫اﻟﺸﺮوط واﻻﺣﻜﺎم‬
+
+:‫اﻹﺳﻢ ﺑﺎﻻﻧﺠﻠﻴﺰﻳﺔ‬
+
+Tom Alain Daniel
+republique francaise
+2001-08-30
+971 58 561 3085
+Dubai
+19AV55650
+reboblique francaise
+
+Identity Card Issued Date:
+
+Terms and Conditions
+
+‫ﻋــﻘــﺪ إﻳــﺠــــﺎر ﻣــﺮﻛــﺒــﺔ‬
+‫اﻟﻤﺴﺘﺄﺟﺮ‬
+
+:‫ اﻟﻤﺼﻨﻊ‬Name:
+:‫ اﻟﻄﺮاز‬Nationality:
+
+Departure Date:
+Return Date:
+
+2026-1116-1
+
+‫ اﻟﻤﺮﻛﺒﺔ‬lessee
+
+Vehicle
+Make:
+
+Order No
+
+Vehicle Status / Departure
+
+:‫اﻟﺠﻨﺴﻴﺔ‬
+
+:‫ﺗﺎرﻳﺦ اﻟﻤﻴﻼد‬
+:‫ﻣﺘﺤﺮك‬
+:‫ﻋﻨﻮان‬
+:‫رﻗﻢ اﻟﺮﺧﺼﺔ‬
+
+:‫ﻣﻜﺎن إﺻﺪار اﻟﺮﺧﺼﺔ‬
+:‫ﺗﺎرﻳﺦ إﺻﺪار اﻟﺮﺧﺼﺔ‬
+
+:‫ﺗﺎرﻳﺦ إﻧﺘﻬﺎء اﻟﺮﺧﺼﺔ‬
+:‫رﻗﻢ ﺟﻮاز اﻟﺴﻔﺮ‬
+
+:‫ﺗﺎرﻳﺦ إﺻﺪار ﺟﻮاز اﻟﺴﻔﺮ‬
+
+:‫ﺗﺎرﻳﺦ اﻧﺘﻬﺎء ﺟﻮاز اﻟﺴﻔﺮ‬
+:‫رﻗﻢ ﺑﻄﺎﻗﺔ اﻟﻬﻮﻳﺔ‬
+
+:‫ﺗﺎرﻳﺦ إﺻﺪار ﺑﻄﺎﻗﺔ اﻟﻬﻮﻳﺔ‬
+
+:‫ﺗﺎرﻳﺦ اﻧﺘﻬﺎء ﺑﻄﺎﻗﺔ اﻟﻬﻮﻳﺔ‬
+
+‫ اﻟﻤﻐﺎدرة‬/ ‫ﺣﺎﻟﺔ اﻟﺴﻴﺎرة‬
+
+Basic information about the terms & conditions of service and rental policy
+PAYMENTS & CHARGES
+We accept CASH payments only (We accept CASH or Debit/Credit cards payment)
+Before the start of the rent, the Renter should make a Deposit and pay for the entire rental period
+The Deposit is refundable within 21 days from the last date of the rental period
+Any Traffic Fines, Toll Gates “SALIK”, any damages etc. can be paid by deducting Deposit made, and if
+the amount exceeds 20% of the Deposit, they must be paid immediately
+
+VEHICLE
+
+The Vehicle is delivery to Renter in a technically sound condition, completely filled and clean.
+Any apparent defect must be identified and registered by both parties.
+Vehicle should be returned in the same condition as received as agreement time.
+We reserve the right to repossess the vehicle without notice if vehicle is use in violation of the
+Agreement.
+
+DRIVER
+
+The Driver/Renter must be at least 23 years old
+The Driver License expiration date must not be less than the rental expiration date and not less than 1
+year from the date of issue
+DOCUMENTS
+Valid Emirates ID or Valid Passport with Valid residence.
+Driving License must be from same country as passport. (Local, GCC or International “For Tourist”,
+depend on residence).
+Entry Stamp on your Passport for Tourist Visa.
+
+ADDITIONAL DRIVERS
+Additional driver is permitted providing the minimum rental age and all other driver requirements are
+met.
+An additional authorized driver must also be registered in the Rental agreement.
+
+DELIVERY AND LOCATION
+Delivery and Collection in Dubai is for FREE.
+Delivery and Collection outside Dubai is subject to a fee (depend on the location).
+The providing of services and, accordingly, the use of the vehicle is carried out only within the UAE.
+Renter should request a permit to take the vehicle across the borders of the U.A.E, and we reserve full
+rights to confirm or decline the request.
+
+RENTAL PERIOD
+The car rental period is calculated daily, weekly or A rental day consists of a 24-hour period.
+After a daily rental period, a grace period of 1 hour is provided.
+If the delay in returning the car is more than 1 hour, but less than 2 hours, an additional fee of 20% of
+the daily rental calculation is charged.
+For delays of up to 3 hours, but less than 2 hours, ½ daily rental calculation will be charged
+Over 3 hours of car return delay, full daily car rental price will be charged.
+In case of early return of the car, refunds for unused time are not made.
+Extension is permitted in the absence of other booking.
+It is agreed and understood that any extension of the duration hereof must have received Owner’s prior
+approval.
+In the event of an unreasonable delay in returning the car or the Renter is not available for
+communication, we reserve the right to remotely stop the car engine.
+
+ON THE ROAD
+The daily car rental rate includes a limited amount of mileage (defined in the contract for each vehicle)
+Mileage in excess of the daily rate is subject to an additional charge for each kilometer (defined in the
+contract for each vehicle)
+The car may only be used on public paved roads.
+The Renter must comply with all Traffic Rules and will be liable for fines associated with violation of the
+rules of the road.
+Only persons registered in the contract are entitled to drive a vehicle
+We are not responsible for any possessions of the Renter left or lost in the car while it was in use.
+However, in case of detection of possessions after the return of the car, we keep it for 1 month.
+
+PROHIBITED
+NO SMOKING IN THE CAR, FINE 1000 AED
+The participation in any races, competitions or tests of any type
+Carriage of passengers as a taxi or any other private commercial transport
+Carriage of article that jeopardize to the vehicle (including unpleasant odors)
+Transportation of illegal substances (alcohol, drugs, etc.)
+Drive a motor vehicle under the influence of alcohol, hallucinogens, drugs, barbiturates or any other
+substances that impair consciousness or the ability to react
+Towing is strictly prohibited
+Use the car for off-road driving
+Driving a car by a person not specified in the contract
+Use a car outside the UAE and / or in geographical areas that have not been agreed with the Owner
+Driving experience must be at least 1 year
+
+ACCIDENTS
+No content yet
+
+NO SMOKING IN THE CAR, FINE 1000 AED
+Office In-Charge
+Employee Name:
+
+‫ﻣﺴﺆول اﻟﻤﻜﺘﺐ‬
+
+:‫اﺳﻢ اﻟﻤﻮﻇﻒ‬
+
+lessee Signature
+Name:
+.
+
+‫ﺗﻮﻗﻴﻊ اﻟﻤﺴﺘﺄﺟﺮ‬
+:‫اﻻﺳﻢ‬
+
+

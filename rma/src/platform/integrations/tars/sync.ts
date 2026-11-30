@@ -54,6 +54,10 @@ export interface MappedRental {
   returnDate: Date;
   totalDays: number;
   startOdometer: number | null;
+  /** Return facts from the TARS close form; null while the contract is open. */
+  returnedAt: Date | null;
+  finalOdometer: number | null;
+  returnFuel: number | null;
   vehicleVin: string;
   customer: MappedCustomer;
   /** Embedded vehicle snapshot — full TarsVehicle, for orphan-contract cars. */
@@ -139,6 +143,21 @@ export function mapTarsDriverToCustomer(d: TarsDriver): MappedCustomer {
   };
 }
 
+/** The legal return facts (date, odometer, fuel) exactly as entered on the TARS close form. */
+export function mapTarsReturn(r: Pick<TarsRental, "returns">): { returnedAt: Date | null; finalOdometer: number | null; returnFuel: number | null } {
+  const raw = r.returns?.[r.returns.length - 1];
+  const nested = Array.isArray(raw?.details) ? raw.details[0] : raw?.details;
+  const ret = nested ?? raw;
+  const reading = ret?.readings?.[ret.readings.length - 1];
+  const at = ret?.returnedDate ? new Date(ret.returnedDate) : null;
+  const whole = (value: unknown, max: number) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max ? Math.round(value) : null;
+  return {
+    returnedAt: at && !Number.isNaN(at.getTime()) ? at : null,
+    finalOdometer: whole(reading?.odometer?.value, 9_999_999),
+    returnFuel: whole(reading?.fuelLevel?.value, 100),
+  };
+}
+
 /** Returns null when the contract is unusable (no detail block / dates / VIN / driver). */
 export function mapTarsRental(r: TarsRental): MappedRental | null {
   const detail = r.details?.find((d) => d.isCurrent) ?? r.details?.[0];
@@ -169,6 +188,7 @@ export function mapTarsRental(r: TarsRental): MappedRental | null {
     returnDate,
     totalDays,
     startOdometer,
+    ...mapTarsReturn(r),
     vehicleVin: vin,
     customer: mapTarsDriverToCustomer(driver),
     vehicleSnapshot: detail.vehicle ?? null,
@@ -541,6 +561,15 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
       const tarsVerified = m.tarsStatus
         ? { tarsStatus: m.tarsStatus, ...(m.tarsStatus === "CLOSED" ? { tarsClosedAt: sql`coalesce(${rental.tarsClosedAt}, now())` } : {}) }
         : {};
+      // TARS is the legal record: once a contract is CLOSED its return date, odometer and
+      // fuel in the CRM follow what was entered on the TARS close form (owner, 2026-11-30).
+      const tarsReturn = m.tarsStatus === "CLOSED"
+        ? {
+            ...(m.returnedAt ? { actualReturnDate: m.returnedAt } : {}),
+            ...(m.finalOdometer !== null ? { finalOdometer: m.finalOdometer } : {}),
+            ...(m.returnFuel !== null ? { fuelLevel: m.returnFuel } : {}),
+          }
+        : {};
       const data = {
         customerId,
         vehicleId,
@@ -559,7 +588,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
                 ...(m.status ? { status: m.status } : {}),
                 ...(m.startOdometer !== null ? { startOdometer: m.startOdometer } : {}) }
             : data;
-          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber, onboardingStage: "tars", ...tarsVerified }).where(eq(rental.id, item.existingId));
+          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber, onboardingStage: "tars", ...tarsVerified, ...tarsReturn }).where(eq(rental.id, item.existingId));
           counts.rentalsUpdated++;
         } else {
           await tx.insert(rental).values({
@@ -572,6 +601,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
             status: m.status ?? "reserved",
             tarsDocumentNumber: m.documentNumber,
             ...(m.tarsStatus ? { tarsStatus: m.tarsStatus, ...(m.tarsStatus === "CLOSED" ? { tarsClosedAt: new Date() } : {}) } : {}),
+            ...tarsReturn,
             // Already in TARS, so it has finished onboarding; the column default is "new_lead".
             onboardingStage: "tars",
           });

@@ -127,6 +127,15 @@ export interface TarsRental {
     }[];
   }[];
   attachments?: { label?: string; url?: string; hash?: string }[];
+  /** Present once the contract is CLOSED: what the agency entered on the TARS close form. */
+  returns?: TarsReturn[];
+}
+
+export interface TarsReturn {
+  returnedDate?: string;
+  rentalCounter?: string;
+  readings?: { readAt?: string; fuelLevel?: { value?: number }; odometer?: { value?: number } }[];
+  details?: TarsReturn | TarsReturn[];
 }
 
 export function selectTarsContractAttachment(rental: TarsRental): { label?: string; url?: string; hash?: string } | null {
