@@ -1,8 +1,8 @@
 # Handoff для Artem — RMA CRM, 2026-11-30
 
 Production: `https://crm.rma.network` → `rma-vps` / `srv2077538` / `31.97.105.52`.
-Код на проде = `main` после PR #7 (ветка `fix/rma-go-live-2026-11-30`). Миграции применены до `0093`, неприменённых 0.
-Проверка на этом коммите: 1411 тестов проходят, `tsc --noEmit` чистый, production build на сервере прошёл.
+Код на проде = `main` после PR #7 и PR #8 (ветки `fix/rma-go-live-2026-11-30`, `fix/rma-tars-source-of-truth-2026-11-30`). Миграции применены до `0093`, неприменённых 0.
+Проверка на этом коммите: 1416 тестов проходят, `tsc --noEmit` чистый, production build на сервере прошёл.
 Бэкапы: `/root/rma-backups/` (`pre-go-live-20261130-105410`, `pre-tars-state-20261130-120509`, ночные `nightly-*`).
 
 Деплой и TARS-импорт — строго по `docs/DEPLOY-HOSTINGER.md`. Правила архитектуры и решения владельца — `AGENTS.md`, раздел «RMA go-live decisions (owner, 2026-11-30)».
@@ -20,6 +20,8 @@ Production: `https://crm.rma.network` → `rma-vps` / `srv2077538` / `31.97.105.
 | Parkin/Parkonic убраны из интерфейса и таймера; один счёт клиенту при возврате | `ChargesBoard.tsx`, `operations-service.ts`, `deploy/rma-rental-operations.service` | Работает. |
 | Ночной бэкап базы 22:30 UTC, хранение 30 дней | `deploy/rma-db-backup.{service,timer}` | Работает, первый прогон успешен. Копия только на том же диске. |
 | Почта OTP от RTA | контейнер `rma-mail` | Работает через обход (см. «Риски»). |
+| TARS — юридический факт: импорт пишет факты возврата, сверка CRM ↔ TARS по машине | `platform/integrations/tars/sync.ts` (`mapTarsReturn`), `modules/rental/tars-cross-reference.ts` | Работает, раз в час и после импорта. |
+| Повтор запроса при обрыве соединения с TARS (только чтение) | `platform/integrations/tars/client.ts` | Работает; TARS бывает очень медленным (экспорт ~10 минут). |
 
 ## Что выключено и почему
 
@@ -31,10 +33,7 @@ Production: `https://crm.rma.network` → `rma-vps` / `srv2077538` / `31.97.105.
 ## Что осталось сделать (по приоритету)
 
 1. **Открытие и закрытие договора TARS из CRM.** Владелец хочет работать с клиентом вживую, без dry-run. Блокер — исполнитель в ОАЭ (см. выше). Реальная заявка (submit) системой ещё ни разу не отправлялась; закрытие `2026-11-01-01` (K 86213) 30.11 сделано через форму TARS вручную.
-2. **Сверка «аренда CRM ↔ договор TARS» по машине.** Сейчас это две отдельные записи, из-за чего по машине показывается не тот клиент:
-   - CC 51507: две активные аренды — CRM (kirill pugach, 17.11–16.12, 5800 AED, без номера TARS) и TARS `2026-1025-1` (Liliia Anianova, ACTIVE). По смыслу это один договор: держатель в TARS + фактический арендатор. Нужно правило слияния и защита от перезаписи клиента следующим импортом (`sync.ts` обновляет `customerId` по номеру договора).
-   - 18 активных аренд из TARS имеют `total = 0` и `daily_rate = 0` — TARS не отдаёт деньги, цены надо внести в CRM.
-   - Q 96310: статус машины `on_rent`, активных аренд 0. DXB L 11911: машина `sold`, а аренда от 09.10 всё ещё `active`.
+2. **Сверка «аренда CRM ↔ договор TARS» — сделана кодом, осталось внести цены.** Правило владельца: TARS — юридический факт. `crossReferenceTarsRentals()` (`modules/rental/tars-cross-reference.ts`) раз в час и после каждого импорта вливает аренду, существующую только в CRM, в активный договор TARS по той же машине (оплаты, начисления, документы переносятся; клиент CRM становится фактическим арендатором, если он не держатель договора; строка CRM отменяется) и выравнивает статус машины `on_rent`/`available` по активным арендам. Если кандидатов больше одного с любой стороны — ничего не сливает, а пишет машину в `ambiguousVehicles` в журнале `rma-rental-operations`. Импорт TARS теперь пишет дату возврата, пробег и топливо из формы закрытия TARS. Осталось вручную: у активных аренд из TARS `total = 0` и `daily_rate = 0` (TARS не отдаёт деньги); DXB L 11911 — машина `sold`, а аренда от 09.10 без договора TARS всё ещё `active`.
 3. **Второй водитель в договоре TARS.** В коде нет вообще (ни поля, ни шага в `scripts/tars-prepare.ts`). Нужны: данные второго водителя на аренде, проверенные документы, шаг добавления водителя в форме TARS.
 4. **Поиск договора в TARS по номеру с дефисами.** `rentals/100?q=2026-11-01-01` возвращает пусто (по номеру машины находит), поэтому `findRental` в `scripts/tars-close.ts` для таких номеров падает. Искать по plate/VIN и фильтровать по `documentNumber`.
 5. **12 штрафов RTA каждый час отклоняются** («No rental covers this vehicle…»). Не разобрано, какие машины и даты; вероятно, штрафы вне периодов аренд.
@@ -44,7 +43,7 @@ Production: `https://crm.rma.network` → `rma-vps` / `srv2077538` / `31.97.105.
 
 ## Риски на проде
 
-- **Почта RTA идёт без TLS.** С 27.11 13:26 UTC `mail2.rta.ae` рвал каждое STARTTLS-соединение с `mail.rma.network`, OTP не доходили (ящик при этом рабочий, Gmail доставляет). Обход в контейнере `rma-mail`: `smtpd_discard_ehlo_keyword_address_maps = cidr:/etc/postfix/rta_discard_ehlo.cidr` (`213.42.51.0/24 starttls`), копия конфига `/etc/postfix/main.cf.pre-rta-workaround-20261130`. **Не переживает пересоздание контейнера.** Настоящая причина не доказана; гипотеза — сертификат почты ECDSA на новой цепочке Let's Encrypt (YE2 → Root YE), которую старые хранилища не принимают. Правильное исправление: RSA-сертификат на классической цепочке (сертификат выдаёт Caddy на том же сервере, в почту лежит копия от 19.10) и затем убрать обход.
+- **Почта RTA идёт без TLS.** С 27.11 13:26 UTC `mail2.rta.ae` рвал каждое STARTTLS-соединение с `mail.rma.network`, OTP не доходили (ящик при этом рабочий, Gmail доставляет). Обход в контейнере `rma-mail`: `smtpd_discard_ehlo_keyword_address_maps = cidr:/etc/postfix/rta_discard_ehlo.cidr` (`213.42.51.0/24 starttls`), копия конфига `/etc/postfix/main.cf.pre-rta-workaround-20261130`. Настройка постоянная: `/opt/rma-crm/mail/config/postfix-main.cf` + `rta_discard_ehlo.cidr` (docker-mailserver применяет их при старте). Решение владельца 30.11: TLS для RTA не чинить, оставить так. Причина разрыва не доказана (гипотеза — ECDSA-сертификат на новой цепочке Let's Encrypt YE2 → Root YE).
 - Бэкап только на диске сервера, внешней копии нет.
 - В рабочей копии на Mac оператора лежит незакоммиченный `backend/babel.config.js` — не относится к RMA, не трогать.
 
@@ -56,3 +55,10 @@ ssh rma-vps 'systemctl is-active rma-crm; systemctl list-timers --no-pager | gre
 ssh rma-vps 'journalctl -u rma-rental-operations.service --no-pager -n 12'
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://crm.rma.network/   # 307 → /login
 ```
+
+## Доступы, которые не лежат в репозитории
+
+- Логин/пароль TARS: `rma/.env.local` на Mac оператора (`TARS_USERNAME`, `TARS_PASSWORD`), в git не попадает.
+- Секреты прода: в systemd-юните `rma-crm` и `/etc/rma-crm-notify.env` на сервере; запуск скриптов с ними — `python3 scripts/with-rma-service-env.py <команда>`.
+- OTP TARS приходит на `ruslan@rma.network`; ящик лежит на этом же сервере, код читает `scripts/tars-otp-maildir.py`.
+- TARS открывается только из ОАЭ: вход, экспорт, открытие и закрытие договоров — с машины в ОАЭ, не с VDS.

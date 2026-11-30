@@ -294,16 +294,27 @@ export class TarsClient {
   // ---- internals -----------------------------------------------------------
 
   private async get<T>(path: string): Promise<T> {
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      method: "GET",
-      redirect: "manual", // an auth lapse is a redirect into login.rta.ae
-      signal: AbortSignal.timeout(this.timeoutMs),
-      headers: {
-        "User-Agent": TARS_UA,
-        Accept: "application/json, text/plain, */*",
-        Cookie: this.cookieHeader,
-      },
-    });
+    // TARS drops or stalls connections now and then. These are read-only GETs, so a
+    // network-level failure is retried; HTTP answers are never retried.
+    let res: Response | undefined;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(`${this.baseUrl}${path}`, {
+          method: "GET",
+          redirect: "manual", // an auth lapse is a redirect into login.rta.ae
+          signal: AbortSignal.timeout(this.timeoutMs),
+          headers: {
+            "User-Agent": TARS_UA,
+            Accept: "application/json, text/plain, */*",
+            Cookie: this.cookieHeader,
+          },
+        });
+        break;
+      } catch (error) {
+        if (attempt >= 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+      }
+    }
 
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location") ?? "";
