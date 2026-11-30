@@ -9,6 +9,7 @@ import { markDeliveredChargeNotifications } from "@/modules/rental-charges/deliv
 import { syncSalikCharges } from "@/modules/rental-charges/salik";
 import { syncParkingCharges } from "@/modules/rental-charges/parking";
 import { reconcileRentalDealCards } from "@/modules/rental/deal-cards";
+import { crossReferenceTarsRentals } from "@/modules/rental/tars-cross-reference";
 import { captureExtensionReplies, sendDueChargeStatements, sendDueReturnReminders } from "@/modules/rental/operations-service";
 import { automaticCustomerNotificationPolicy } from "@/modules/rental/notification-policy";
 
@@ -74,6 +75,7 @@ async function main() {
     console.log(JSON.stringify({ fines: { created, errors } }));
   }
 
+  console.log(JSON.stringify({ tarsCrossReference: await crossReferenceTarsRentals(tenant.id, commit) }));
   console.log(JSON.stringify({ rentBoardCards: await reconcileRentalDealCards(tenant.id, commit) }));
   if (syncSalik) console.log(JSON.stringify({ salik: await syncSalikCharges(tenant.id, null) }));
   if (syncParking) console.log(JSON.stringify({ parking: await syncParkingCharges(tenant.id, null) }));
