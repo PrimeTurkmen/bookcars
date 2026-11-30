@@ -5,6 +5,14 @@
 - Public URL: `https://crm.rma.network` → this VDS. App: `/opt/rma-crm/platform`, systemd `rma-crm`, Next.js port `3003`, Caddy reverse proxy. PostgreSQL and OTP mail are local Docker containers `rma-platform-db` (loopback port `5434`) and `rma-mail`.
 - Before any production action, verify `ssh rma-vps 'hostname'` returns `srv2077538`. Keep `.env*` and server credentials out of git and deploy logs.
 
+# TARS is reachable only from inside the UAE
+
+- **`tars.rta.ae` does not answer the RMA server directly** (the VDS is in Jakarta; the connection just times out). Do not debug that as a login, cookie, OTP or TLS problem.
+- TARS works from exactly two places: **a local computer in the UAE** (the operator Mac), and **the RMA server only through the UAE gateway** (`rma-tars-gateway.service` → Tailscale exit node `parrot`, fallback `zamtek-pi`; local proxy `127.0.0.1:1056`).
+- Anything on the server that must reach TARS has to opt into that proxy. A plain `curl`, `fetch`, Playwright or agent-browser call from the server without it will hang.
+- If the scheduled sync fails with "TARS unreachable through the gateway", check that `parrot` is online first.
+- Verified 2026-11-30. Details are in the dated notes at the end of `rma/AGENTS.md`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know
 
