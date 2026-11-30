@@ -1061,6 +1061,9 @@ export const rental = tenantTable(
     // TARS contract identity (0080, e.g. "55606-3350") — the TARS sync
     // (integrations/tars) upserts on it; unique per tenant.
     tarsDocumentNumber: text("tars_document_number"),
+    // Raw TARS contract status (ACTIVE | CLOSED) as last verified against TARS; null = never verified.
+    tarsStatus: text("tars_status"),
+    tarsClosedAt: timestamp("tars_closed_at", { withTimezone: true }),
     tarsSubmissionStatus: text("tars_submission_status").notNull().default("not_started"),
     tarsSubmissionHash: text("tars_submission_hash"),
     tarsSubmissionPayload: jsonb("tars_submission_payload"),

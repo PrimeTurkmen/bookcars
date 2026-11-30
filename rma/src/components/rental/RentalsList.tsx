@@ -23,6 +23,7 @@ import Link from "next/link";
 import { getRentVehicles } from "@/modules/rental/queries";
 import { startRental, completeRental, cancelRental } from "@/modules/rental/actions";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 
 type Rental = {
   id: string;
@@ -38,6 +39,8 @@ type Rental = {
   notes: string | null;
   dailyMileageLimitKm: number | null;
   startOdometer: number | null;
+  tarsDocumentNumber?: string | null;
+  tarsStatus?: string | null;
 };
 
 type RentalRow = {
@@ -373,6 +376,7 @@ export default function RentalsList({
                         {r.rental.status}
                       </span>
                     </Badge>
+                    <div className="mt-1"><TarsStateBadge status={r.rental.status} tarsDocumentNumber={r.rental.tarsDocumentNumber} tarsStatus={r.rental.tarsStatus} /></div>
                   </TD>
                   <TD>
                     <ActionButtons r={r} />

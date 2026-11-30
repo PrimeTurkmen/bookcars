@@ -30,6 +30,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { calculateMileageUsage } from "@/modules/rental/mileage";
 import { calculateReturnCharges } from "@/modules/rental/return-charges";
 import { ActualRenterPanel, type ActualRenterRow } from "@/components/rental/ActualRenterPanel";
+import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 import { rentalPricingDays } from "@/modules/rental/pricing";
 import {
   Play,
@@ -85,6 +86,7 @@ type Rental = {
   salesAgentId?: string | null;
   contractUrl?: string | null;
   tarsDocumentNumber?: string | null;
+  tarsStatus?: string | null;
   tarsSubmissionStatus?: string;
   tarsSubmissionHash?: string | null;
   tarsSubmissionPayload?: unknown;
@@ -369,6 +371,7 @@ export function RentalDetail({
               <span className={r.status === "cancelled" ? "line-through" : undefined}>{r.status}</span>
             </Badge>
             <Badge tone="brand">{BOOKING_BASIS_LABEL[r.bookingBasis ?? "booked"] ?? "Booked"}</Badge>
+            <TarsStateBadge status={r.status} tarsDocumentNumber={r.tarsDocumentNumber} tarsStatus={r.tarsStatus} />
           </div>
           <p className="mt-0.5 text-sm text-ink-2">
             {customerName} · {customerPhone} · {vehicleLabel}

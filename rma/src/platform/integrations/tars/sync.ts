@@ -19,7 +19,7 @@
 // every entry point takes its inputs as arguments. (pg-boss registration comes
 // later; until then scripts/tars-sync.ts is the only caller.)
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { customer, rental, vehicle } from "@/platform/db/schema";
 import type { TarsDriver, TarsRental, TarsVehicle } from "./client";
@@ -48,6 +48,7 @@ export interface MappedCustomer {
 export interface MappedRental {
   documentNumber: string;
   status: string | null; // CRM status
+  tarsStatus: string | null; // raw TARS status (ACTIVE | CLOSED)
   channel: string; // b2c | b2b
   startDate: Date;
   returnDate: Date;
@@ -162,6 +163,7 @@ export function mapTarsRental(r: TarsRental): MappedRental | null {
   return {
     documentNumber: r.documentNumber,
     status: (r.status && RENTAL_STATUS[r.status]) || null,
+    tarsStatus: typeof r.status === "string" && r.status ? r.status : null,
     channel: kind === "B2B" ? "b2b" : "b2c",
     startDate,
     returnDate,
@@ -517,6 +519,9 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
         );
         continue;
       }
+      const tarsVerified = m.tarsStatus
+        ? { tarsStatus: m.tarsStatus, ...(m.tarsStatus === "CLOSED" ? { tarsClosedAt: sql`coalesce(${rental.tarsClosedAt}, now())` } : {}) }
+        : {};
       const data = {
         customerId,
         vehicleId,
@@ -535,7 +540,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
                 ...(m.status ? { status: m.status } : {}),
                 ...(m.startOdometer !== null ? { startOdometer: m.startOdometer } : {}) }
             : data;
-          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber, onboardingStage: "tars" }).where(eq(rental.id, item.existingId));
+          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber, onboardingStage: "tars", ...tarsVerified }).where(eq(rental.id, item.existingId));
           counts.rentalsUpdated++;
         } else {
           await tx.insert(rental).values({
@@ -547,6 +552,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
             total: 0,
             status: m.status ?? "reserved",
             tarsDocumentNumber: m.documentNumber,
+            ...tarsVerified,
             // Already in TARS, so it has finished onboarding; the column default is "new_lead".
             onboardingStage: "tars",
           });
