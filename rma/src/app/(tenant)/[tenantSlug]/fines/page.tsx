@@ -45,7 +45,7 @@ export default async function TenantFinesPage({
     <main className="p-6">
       <PageHeader
         title="Fines & Salik"
-        subtitle="RTA payable-fines lookup per car · use Charges for assignment, payments, Salik and paid parking"
+        subtitle="RTA payable-fines lookup per car · use Charges for assignment, payments and Salik"
         icon={<Siren className="h-4.5 w-4.5" />}
       />
       <FinesBoard tenantId={t.id} vehicles={rows} />

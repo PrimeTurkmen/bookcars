@@ -1,4 +1,6 @@
 export const CHARGE_KINDS = ["fine", "salik", "parkin", "parkonic"] as const;
+/** Kinds staff can enter and feeds import. Parkin/Parkonic stay in CHARGE_KINDS only so historic rows still validate. */
+export const ENTRY_CHARGE_KINDS = ["fine", "salik"] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
 
 export interface RentalChargeInput {
@@ -95,7 +97,7 @@ export function buildChargeStatement(input: {
     outstanding += due;
     lines.push(`${chargeKindLabel(kind)}: ${rows.length} charge${rows.length === 1 ? "" : "s"}; total ${formatAed(total)} AED; unpaid ${formatAed(due)} AED`);
   }
-  if (charges.length === 0) lines.push("No Salik, parking or traffic-fine charges recorded.");
+  if (charges.length === 0) lines.push("No Salik or traffic-fine charges recorded.");
   lines.push(`Outstanding charges: ${formatAed(outstanding)} AED`, input.final ? "Late-arriving charges will remain linked to this rental and your customer record." : "This statement covers charges recorded so far; later operator charges may still arrive.");
   return lines.join("\n");
 }

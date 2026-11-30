@@ -755,8 +755,9 @@ const dealCardCols = {
   externalSource: deal.externalSource,
   lastActivityAt: deal.lastActivityAt,
   stageDetail: deal.stageDetail,
-  customerName: lead.customerName,
-  phone: lead.phone,
+  // Rental cards (TARS imports) have a customer but no lead — fall back to the customer.
+  customerName: sql<string | null>`coalesce(${lead.customerName}, (select c.name from customer c where c.id = ${deal.customerId}))`,
+  phone: sql<string | null>`coalesce(${lead.phone}, (select c.phone from customer c where c.id = ${deal.customerId}))`,
   requestedCar: deal.vouchedCar,
   ownerName: user.name,
 } as const;

@@ -1,10 +1,11 @@
 import "server-only";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import type { db } from "@/platform/db/client";
-import { auditEvent, customer, integrationEvent, message, rental, rentalCharge, vehicle } from "@/platform/db/schema";
+import { auditEvent, customer, integrationEvent, message, rental, rentalActualRenter, rentalCharge, vehicle } from "@/platform/db/schema";
 import { enqueueDistributorWhatsApp } from "@/modules/rental/outbox";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { buildChargeNotification, parseRentalChargeInput, type RentalChargeInput } from "./rules";
+import { assertActualRenterPeriod, responsibleCustomerId, type ActualRenterPeriod } from "./actual-renter";
 
 type DbTx = typeof db;
 
@@ -17,6 +18,8 @@ export async function upsertRentalCharge(
   return withDrizzleTenant(home, async (tx) => {
     const assigned = await findRentalForCharge(tx, input.vehicleId, input.occurredAt);
     if (!assigned) throw new Error("No rental covers this vehicle at the charge date/time; the charge was not assigned");
+    const periods: ActualRenterPeriod[] = await tx.select({ customerId: rentalActualRenter.customerId, startAt: rentalActualRenter.startAt, endAt: rentalActualRenter.endAt }).from(rentalActualRenter).where(eq(rentalActualRenter.rentalId, assigned.id));
+    const responsible = responsibleCustomerId(assigned.customerId, periods, input.occurredAt);
 
     if (input.source !== "manual") {
       await tx.insert(integrationEvent).values({
@@ -37,7 +40,7 @@ export async function upsertRentalCharge(
       tenantId: home,
       rentalId: assigned.id,
       vehicleId: input.vehicleId,
-      customerId: assigned.customerId,
+      customerId: responsible,
       kind: input.kind,
       externalId: input.externalId,
       source: input.source ?? "manual",
@@ -211,4 +214,86 @@ export async function markStatementSent(home: string, rentalId: string, final: b
     lastStatementSentAt: now,
     updatedAt: now,
   }).where(eq(rental.id, rentalId)));
+}
+
+export async function listActualRenters(home: string, rentalId: string) {
+  return withDrizzleTenant(home, (tx) => tx.select({
+    id: rentalActualRenter.id,
+    customerId: rentalActualRenter.customerId,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    startAt: rentalActualRenter.startAt,
+    endAt: rentalActualRenter.endAt,
+    note: rentalActualRenter.note,
+  }).from(rentalActualRenter)
+    .innerJoin(customer, eq(customer.id, rentalActualRenter.customerId))
+    .where(eq(rentalActualRenter.rentalId, rentalId)).orderBy(rentalActualRenter.startAt));
+}
+
+/** Re-point every open charge of the rental at whoever had the car at its event time. Paid and void charges keep their history. */
+async function reattributeOpenCharges(tx: DbTx, rentalId: string, contractCustomerId: string): Promise<number> {
+  const periods: ActualRenterPeriod[] = await tx.select({ customerId: rentalActualRenter.customerId, startAt: rentalActualRenter.startAt, endAt: rentalActualRenter.endAt }).from(rentalActualRenter).where(eq(rentalActualRenter.rentalId, rentalId));
+  const open = await tx.select({ id: rentalCharge.id, customerId: rentalCharge.customerId, occurredAt: rentalCharge.occurredAt })
+    .from(rentalCharge).where(and(eq(rentalCharge.rentalId, rentalId), sql`${rentalCharge.status} not in ('paid', 'void')`));
+  let moved = 0;
+  for (const charge of open) {
+    const responsible = responsibleCustomerId(contractCustomerId, periods, charge.occurredAt);
+    if (responsible === charge.customerId) continue;
+    await tx.update(rentalCharge).set({ customerId: responsible, updatedAt: new Date() }).where(eq(rentalCharge.id, charge.id));
+    moved++;
+  }
+  return moved;
+}
+
+export async function addActualRenter(home: string, actorId: string | null, input: { rentalId: string; customerId: string; startAt: Date; endAt: Date | null; note?: string }): Promise<{ moved: number }> {
+  return withDrizzleTenant(home, async (tx) => {
+    const [row] = await tx.select({ id: rental.id, customerId: rental.customerId, startDate: rental.startDate, status: rental.status })
+      .from(rental).where(eq(rental.id, input.rentalId)).for("update").limit(1);
+    if (!row) throw new Error("Rental not found");
+    if (row.status === "cancelled") throw new Error("A cancelled rental cannot have actual renters");
+    const [person] = await tx.select({ id: customer.id }).from(customer).where(eq(customer.id, input.customerId)).limit(1);
+    if (!person) throw new Error("Customer not found");
+    const existing: ActualRenterPeriod[] = await tx.select({ customerId: rentalActualRenter.customerId, startAt: rentalActualRenter.startAt, endAt: rentalActualRenter.endAt }).from(rentalActualRenter).where(eq(rentalActualRenter.rentalId, input.rentalId));
+    assertActualRenterPeriod({ startAt: input.startAt, endAt: input.endAt }, row.startDate, existing);
+    const inserted = await tx.insert(rentalActualRenter).values({
+      tenantId: home,
+      rentalId: input.rentalId,
+      customerId: input.customerId,
+      startAt: input.startAt,
+      endAt: input.endAt,
+      note: input.note?.trim().slice(0, 500) || null,
+      createdBy: actorId,
+    }).returning();
+    const saved = Array.isArray(inserted) ? inserted[0] : inserted;
+    const moved = await reattributeOpenCharges(tx, input.rentalId, row.customerId);
+    await tx.insert(auditEvent).values({
+      tenantId: home,
+      actorId,
+      action: "rental_actual_renter.added",
+      entityType: "rental",
+      entityId: input.rentalId,
+      intent: `Actual renter ${input.customerId} from ${input.startAt.toISOString()} to ${input.endAt?.toISOString() ?? "rental end"} (period ${saved?.id}); ${moved} open charge(s) re-assigned`,
+    });
+    return { moved };
+  });
+}
+
+export async function removeActualRenter(home: string, actorId: string | null, periodId: string): Promise<{ rentalId: string; moved: number }> {
+  return withDrizzleTenant(home, async (tx) => {
+    const [period] = await tx.select().from(rentalActualRenter).where(eq(rentalActualRenter.id, periodId)).limit(1);
+    if (!period) throw new Error("Actual renter period not found");
+    const [row] = await tx.select({ customerId: rental.customerId }).from(rental).where(eq(rental.id, period.rentalId)).for("update").limit(1);
+    if (!row) throw new Error("Rental not found");
+    await tx.delete(rentalActualRenter).where(eq(rentalActualRenter.id, periodId));
+    const moved = await reattributeOpenCharges(tx, period.rentalId, row.customerId);
+    await tx.insert(auditEvent).values({
+      tenantId: home,
+      actorId,
+      action: "rental_actual_renter.removed",
+      entityType: "rental",
+      entityId: period.rentalId,
+      intent: `Actual renter ${period.customerId} period ${period.startAt.toISOString()} removed; ${moved} open charge(s) re-assigned`,
+    });
+    return { rentalId: period.rentalId, moved };
+  });
 }

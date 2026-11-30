@@ -535,7 +535,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
                 ...(m.status ? { status: m.status } : {}),
                 ...(m.startOdometer !== null ? { startOdometer: m.startOdometer } : {}) }
             : data;
-          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber }).where(eq(rental.id, item.existingId));
+          await tx.update(rental).set({ ...updateData, tarsDocumentNumber: m.documentNumber, onboardingStage: "tars" }).where(eq(rental.id, item.existingId));
           counts.rentalsUpdated++;
         } else {
           await tx.insert(rental).values({
@@ -547,6 +547,8 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
             total: 0,
             status: m.status ?? "reserved",
             tarsDocumentNumber: m.documentNumber,
+            // Already in TARS, so it has finished onboarding; the column default is "new_lead".
+            onboardingStage: "tars",
           });
           counts.rentalsInserted++;
         }

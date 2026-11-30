@@ -1,0 +1,9 @@
+[Unit]
+Description=RMA CRM nightly PostgreSQL backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Dumps inside the local rma-platform-db container, verifies the gzip, keeps 30 days.
+ExecStart=/bin/bash -euo pipefail -c 'd=/root/rma-backups; mkdir -p "$d"; f="$d/nightly-$(date -u +%%Y%%m%%d-%%H%%M%%S).sql.gz"; docker exec rma-platform-db sh -c '"'"'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges'"'"' | gzip > "$f.tmp"; gzip -t "$f.tmp"; test "$(stat -c %%s "$f.tmp")" -gt 100000; mv "$f.tmp" "$f"; find "$d" -name "nightly-*.sql.gz" -mtime +30 -delete'

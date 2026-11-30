@@ -16,5 +16,5 @@ export default async function ChargesPage({ params }: { params: Promise<{ tenant
   if (!tenant) notFound();
   if (!tenant.modules.includes("rentals")) redirect(`/${tenantSlug}`);
   const [charges, vehicles] = await Promise.all([getRentalCharges(tenant.id), getChargeVehicles(tenant.id)]);
-  return <main className="p-6"><PageHeader title="Fines, Salik & parking" subtitle="Assigned by car and event time · separate payments · late charges stay with the responsible renter" icon={<Receipt className="h-4.5 w-4.5" />} /><ChargesBoard tenantId={tenant.id} tenantSlug={tenantSlug} charges={charges} vehicles={vehicles} /></main>;
+  return <main className="p-6"><PageHeader title="Fines & Salik" subtitle="Assigned by car and event time · separate payments · late charges stay with the responsible renter" icon={<Receipt className="h-4.5 w-4.5" />} /><ChargesBoard tenantId={tenant.id} tenantSlug={tenantSlug} charges={charges} vehicles={vehicles} /></main>;
 }

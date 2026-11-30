@@ -41,7 +41,7 @@ git archive --format=tar HEAD:rma | tar -xf - -C "$tmp"
 rsync -ain --delete \
   --exclude='.env' --exclude='.env.*' \
   --exclude='node_modules' --exclude='.next' \
-  --exclude='.tars-session.json' --exclude='__pycache__' \
+  --exclude='.tars-session.json' --exclude='__pycache__' --exclude='.private-uploads/' \
   --exclude='public/site-cars/' --exclude='next-env.d.ts' \
   --exclude='tsconfig.tsbuildinfo' --exclude='verification/' \
   --exclude='.playwright-cli/' \
@@ -51,7 +51,7 @@ rsync -ain --delete \
 rsync -a --delete \
   --exclude='.env' --exclude='.env.*' \
   --exclude='node_modules' --exclude='.next' \
-  --exclude='.tars-session.json' --exclude='__pycache__' \
+  --exclude='.tars-session.json' --exclude='__pycache__' --exclude='.private-uploads/' \
   --exclude='public/site-cars/' --exclude='next-env.d.ts' \
   --exclude='tsconfig.tsbuildinfo' --exclude='verification/' \
   --exclude='.playwright-cli/' \
@@ -93,7 +93,9 @@ TARS access is read-only apart from the SSO login itself. Do not add POST/PUT/DE
 
 ### A. Start a fresh email-OTP poller on the operator Mac
 
-Use the mailbox credential store. `TARS_OTP_IMAP_PASSWORD` must be supplied in the environment; never commit it or paste it into logs. Host and user default to `mail.rma.network` and `ruslan@rma.network`.
+Use the mailbox credential store (Infisical). `TARS_OTP_IMAP_PASSWORD` must be supplied in the environment; never commit it or paste it into logs. Host and user default to `mail.rma.network` and `ruslan@rma.network`.
+
+**The agent must retrieve the fresh OTP itself from this mailbox. Do not ask the owner to read or paste the code.** Start the poller before requesting email OTP, and never print the password or OTP.
 
 ```bash
 cd /Users/ceo/orca/R-CRM/rma

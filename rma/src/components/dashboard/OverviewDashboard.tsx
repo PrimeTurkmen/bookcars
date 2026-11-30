@@ -346,7 +346,7 @@ export default function OverviewDashboard({
             href={`/${tenantSlug}/charges`}
             icon={<Receipt className="h-5 w-5" />}
             count={stats.outstandingChargesCount}
-            label="unpaid fines, Salik, parking"
+            label="unpaid fines and Salik"
             sub={
               stats.outstandingChargesCount > 0
                 ? `${formatCurrency(stats.outstandingChargesValue)} outstanding`
