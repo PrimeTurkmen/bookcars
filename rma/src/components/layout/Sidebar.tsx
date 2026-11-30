@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { hostAgnosticSignOut } from "@/lib/auth/host-agnostic-sign-out";
-import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ClipboardCheck, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt,  } from "lucide-react";
+import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ClipboardCheck, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt, Wallet,  } from "lucide-react";
 import { normalizeModules, type ModuleId } from "@/platform/tenant-modules";
 import { ru } from "@/lib/i18n/ru";
 import { t, type Lang } from "@/platform/i18n/dict";
@@ -79,6 +79,7 @@ const GROUPS: { label: string | null; links: NavLink[] }[] = [
       { href: "/operations", label: "nav.operationsBoard", module: "rentals", icon: Activity },
       { href: "/charges", label: "nav.charges", module: "rentals", icon: Receipt },
       { href: "/fines", label: "nav.fines", module: "fleet", icon: Siren },
+      { href: "/finance", label: "nav.finance", module: "fleet", icon: Wallet },
       { href: "/collections", label: "nav.collections", module: "collections", icon: ShieldAlert, hideForRent: true, rentOps: true },
     ],
   },

@@ -700,6 +700,13 @@ export const vehicle = tenantTable(
     vin: text("vin"),
     colour: text("colour"),
     registrationExpiry: date("registration_expiry"),
+    // Papers as RTA syncs them into TARS (0094): registration issue date + insurance.
+    registrationIssued: date("registration_issued"),
+    insuranceCompany: text("insurance_company"),
+    insurancePolicy: text("insurance_policy"),
+    insuranceType: text("insurance_type"),
+    insuranceExpiry: date("insurance_expiry"),
+    tarsCheckedAt: timestamp("tars_checked_at", { withTimezone: true }),
     websitePublished: boolean("website_published").notNull().default(false),
     websiteCategory: text("website_category"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1034,7 +1041,7 @@ export const rental = tenantTable(
     finalOdometer: integer("final_odometer"),
     fuelLevel: integer("fuel_level"), // 0-100
     damageNotes: text("damage_notes"),
-    customerRating: integer("customer_rating"), // 1-5, recorded at return (0083)
+    customerRating: integer("customer_rating"), // 1-5, recorded at return (0094)
     // Return checklist: fines / Salik / parking / defects, each {checked, amount,
     // note}. Itemized operator charges and payments live in rental_charge (0086);
     // this checklist remains the staff sign-off on the return inspection.

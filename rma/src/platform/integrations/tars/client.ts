@@ -84,6 +84,12 @@ export interface TarsVehicle {
       issuedDate?: string | null; // "2026-09-30"
       expiryDate?: string | null; // "2027-09-27"
     };
+    insurance?: {
+      company?: TarsLocalized;
+      policyNumber?: string | number | null;
+      policyType?: TarsLocalized;
+      expiryDate?: string | null;
+    };
   };
 }
 

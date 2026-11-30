@@ -76,7 +76,9 @@ export function VehicleDrawer({
   const mapUrl = hasFix ? `https://www.google.com/maps?q=${vehicle.lat},${vehicle.lon}` : "";
 
   const speedLabel =
-    (vehicle.speed ?? 0) > 0
+    !vehicle.lastFixAt
+      ? "No GPS"
+      : (vehicle.speed ?? 0) > 0
       ? `${Math.round(vehicle.speed!)} km/h`
       : vehicle.ignition
         ? "Idling"

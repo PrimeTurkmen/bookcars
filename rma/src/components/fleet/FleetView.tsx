@@ -12,6 +12,7 @@ import { CreateVehicleModal } from "@/components/modals/CreateVehicleModal";
 import { DocumentPanel } from "@/components/documents/DocumentPanel";
 import { Paperclip, Car, Plus, MapPin, Gauge, Clock, SearchX, CalendarDays, Trash2 } from "lucide-react";
 import { t, type Lang } from "@/platform/i18n/dict";
+import { paperState, fmtPaperDate, papersNeedAttention, dubaiToday } from "@/modules/fleet/papers";
 
 const ACCENT: Record<string, string> = {
   slate: "bg-slate-700",
@@ -44,7 +45,23 @@ function relTime(iso?: string): string {
   return `${Math.round(hr / 24)} d ago`;
 }
 
-type Filter = "all" | "moving" | "parked" | "blocked" | "sold" | "deleted";
+type Filter = "all" | "moving" | "parked" | "nogps" | "blocked" | "papers" | "sold" | "deleted";
+
+/** Registration / insurance line on the card — date from RTA TARS, flagged
+ *  when expired or due within a month (modules/fleet/papers.ts). */
+function PaperRow({ label, expiry, today }: { label: string; expiry?: string | null; today: string }) {
+  const state = paperState(expiry, today);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <dt className="text-ink-3">{label}</dt>
+      <dd className="flex items-center gap-1.5 text-ink-2 tnum">
+        {state === "expired" && <Badge tone="danger">Expired</Badge>}
+        {state === "soon" && <Badge tone="warning">Expiring</Badge>}
+        <span className={state === "expired" ? "font-medium text-danger" : undefined}>{fmtPaperDate(expiry)}</span>
+      </dd>
+    </div>
+  );
+}
 
 export function FleetView({
   vehicles,
@@ -126,7 +143,9 @@ export function FleetView({
     { id: "all", label: "All" },
     { id: "moving", label: "Moving" },
     { id: "parked", label: "Parked" },
+    { id: "nogps", label: "No GPS" },
     { id: "blocked", label: "Engine blocked" },
+    { id: "papers", label: "Docs to renew" },
     { id: "sold", label: t(lang, "fleetBoard.filterSold") },
     // Archive view: soft-deleted cars. Separate list — not merged into the main
     // grid so the daily operational numbers stay honest.
@@ -134,10 +153,12 @@ export function FleetView({
   ];
 
   // Operational counts exclude sold cars — they've left the fleet.
+  const today = dubaiToday();
   const counts = useMemo(
     () => ({
       moving: vehicleList.filter((v) => v.status !== "sold" && (v.speed ?? 0) > 0).length,
-      parked: vehicleList.filter((v) => v.status !== "sold" && (v.speed ?? 0) === 0).length,
+      parked: vehicleList.filter((v) => v.status !== "sold" && !!v.lastFixAt && (v.speed ?? 0) === 0).length,
+      noGps: vehicleList.filter((v) => v.status !== "sold" && !v.lastFixAt).length,
       ignition: vehicleList.filter((v) => v.status !== "sold" && v.ignition).length,
       blocked: vehicleList.filter((v) => v.status !== "sold" && v.gpsBlocked).length,
     }),
@@ -159,12 +180,14 @@ export function FleetView({
         if (v.status !== "sold") return false;
       } else if (v.status === "sold") return false;
       if (filter === "moving" && (v.speed ?? 0) <= 0) return false;
-      if (filter === "parked" && (v.speed ?? 0) > 0) return false;
+      if (filter === "parked" && (!v.lastFixAt || (v.speed ?? 0) > 0)) return false;
+      if (filter === "nogps" && v.lastFixAt) return false;
       if (filter === "blocked" && !v.gpsBlocked) return false;
+      if (filter === "papers" && !papersNeedAttention(v, today)) return false;
       if (q && !`${v.make} ${v.model} ${v.plate} ${v.imei ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [vehicleList, archivedVehicles, query, filter]);
+  }, [vehicleList, archivedVehicles, query, filter, today]);
 
   // Select by id (not imei): demo/Pilot vehicles can have null imei, which would
   // make a null selectedImei match a row and auto-open the drawer un-closeably.
@@ -221,6 +244,7 @@ export function FleetView({
       <div className="mb-4 flex flex-wrap gap-2">
         <Badge tone="success">{counts.moving} moving</Badge>
         <Badge tone="neutral">{counts.parked} parked</Badge>
+        {counts.noGps > 0 && <Badge tone="danger">{counts.noGps} no GPS</Badge>}
         <Badge tone="warning">{counts.ignition} ignition on</Badge>
         <Badge tone="danger">{counts.blocked} engine blocked</Badge>
       </div>
@@ -313,10 +337,19 @@ export function FleetView({
                       {v.sheetBrandKey?.toUpperCase().endsWith("/T") && (
                         <Badge tone="warning">For sale</Badge>
                       )}
+                      {/* Business status first — the availability truth; GPS chip next to it. */}
                       {v.status === "sold" && <Badge tone="neutral">{t(lang, "fleetBoard.statusSold")}</Badge>}
+                      {v.status === "on_rent" && <Badge tone="info">{t(lang, "fleetBoard.statusOnRent")}</Badge>}
+                      {v.status === "reserved" && <Badge tone="warning">{t(lang, "fleetBoard.statusReserved")}</Badge>}
+                      {v.status === "overdue" && <Badge tone="danger">{t(lang, "fleetBoard.statusOverdue")}</Badge>}
+                      {v.status === "unavailable" && <Badge tone="neutral">{t(lang, "fleetBoard.statusUnavailable")}</Badge>}
+                      {v.status === "in_service" && <Badge tone="neutral">{t(lang, "fleetBoard.statusInService")}</Badge>}
+                      {v.status === "available" && <Badge tone="success">{t(lang, "fleetBoard.statusAvailable")}</Badge>}
                       {v.gpsBlocked && <Badge tone="danger">Blocked</Badge>}
-                      {(v.speed ?? 0) > 0 ? (
-                        <Badge tone="success">{Math.round(v.speed!)} km/h</Badge>
+                      {!v.lastFixAt ? (
+                        <Badge tone="danger">No GPS</Badge>
+                      ) : (v.speed ?? 0) > 0 ? (
+                        <Badge tone="success">Moving · {Math.round(v.speed!)} km/h</Badge>
                       ) : v.ignition ? (
                         <Badge tone="warning">Idling</Badge>
                       ) : (
@@ -342,7 +375,7 @@ export function FleetView({
                         GPS
                       </dt>
                       <dd className="truncate text-ink-2 tnum">
-                        {hasFix ? `${v.lat!.toFixed(5)}, ${v.lon!.toFixed(5)}` : "No fix"}
+                        {hasFix ? `${v.lat!.toFixed(5)}, ${v.lon!.toFixed(5)}` : v.imei ? "No fix" : "No tracker linked"}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -357,7 +390,7 @@ export function FleetView({
                         <Gauge className="h-3 w-3" />
                         Odometer
                       </dt>
-                      <dd className="text-ink-2 tnum">{v.odometer.toLocaleString()} km</dd>
+                      <dd className="text-ink-2 tnum">{v.odometer > 0 ? `${v.odometer.toLocaleString()} km` : "—"}</dd>
                     </div>
                     {v.dailyRate > 0 && (
                       <div className="flex items-center justify-between gap-2">
@@ -376,6 +409,12 @@ export function FleetView({
                         <dt className="text-ink-3">Month rate</dt>
                         <dd className="font-medium text-ink tnum">{v.monthlyRate} AED</dd>
                       </div>
+                    )}
+                    {(v.registrationExpiry || v.insuranceExpiry) && (
+                      <>
+                        <PaperRow label="Registration" expiry={v.registrationExpiry} today={today} />
+                        <PaperRow label="Insurance" expiry={v.insuranceExpiry} today={today} />
+                      </>
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <dt className="text-ink-3">IMEI</dt>
@@ -407,7 +446,7 @@ export function FleetView({
                   </button>
                 </div>
                 {cardHref && (
-                  <div className="flex items-center justify-end gap-2 border-t border-line-soft px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-soft px-3 py-2">
                     {v.deletedAt ? (
                       <>
                         <span className="mr-auto text-[11px] text-ink-3">

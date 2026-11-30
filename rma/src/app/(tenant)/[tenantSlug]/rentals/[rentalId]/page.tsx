@@ -4,6 +4,8 @@ import { auth } from "@/platform/auth";
 import { getTenantBySlug } from "@/platform/auth/tenant";
 import { getRentalWithDetails } from "@/modules/rental/queries";
 import { RentalDetail } from "@/components/rental/RentalDetail";
+import { RentalCarStatus } from "@/components/rental/RentalCarStatus";
+import { getFleetForTenant } from "@/modules/fleet/queries";
 import { getActualRenters } from "@/modules/rental-charges/actual-renter-actions";
 import ReturnChecklist from "@/components/returns/ReturnChecklist";
 import { Card } from "@/components/ui";
@@ -26,6 +28,12 @@ export default async function RentalDetailPage({ params }: Props) {
   if (!data) notFound();
   const actualRenters = await getActualRenters(t.id, rentalId);
   const renterNames = new Map(actualRenters.map((period) => [period.customerId, period.customerName]));
+
+  // Live car state (GPS). Never blocks the page: no fleet access or Pilot down
+  // just means the GPS half of the status block is left out.
+  const car = await getFleetForTenant(t.id)
+    .then((f) => f.vehicles.find((v) => v.id === data.rental.vehicleId) ?? null)
+    .catch(() => null);
 
   const canConfirm = (t.roles ?? []).some((r) => ["sales", "sales_manager", "general_manager", "tenant_admin", "platform_admin"].includes(r));
   const canEditPayments = (t.roles ?? []).some((r) => ["tenant_admin", "platform_admin"].includes(r));
@@ -59,6 +67,10 @@ export default async function RentalDetailPage({ params }: Props) {
         tarsAutoCloseEnabled={process.env.TARS_AUTO_CLOSE_ENABLED === "true"}
         tarsAutoCloseDryRun={process.env.TARS_AUTO_CLOSE_DRY_RUN !== "false"}
       />
+
+      <div className="mt-6">
+        <RentalCarStatus rentalStatus={data.rental.status} car={car} />
+      </div>
 
       {/* Car panel additions (slice 2): the return close-out + a jump to the
           client's WhatsApp chat, so the calendar → rental → everything flow is

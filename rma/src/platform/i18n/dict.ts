@@ -36,6 +36,7 @@ export const DICT: Record<string, Entry> = {
   "nav.leasing": { ru: "Лизинг", en: "Leasing" },
   "nav.returns": { ru: "Возвраты", en: "Returns" },
   "nav.fines": { ru: "Штрафы и Salik", en: "Fines & Salik" },
+  "nav.finance": { ru: "Финансы по машинам", en: "Finance (cars)" },
   "nav.operationsBoard": { ru: "Контроль аренды", en: "Rental operations" },
   "nav.rentalOnboarding": { ru: "Оформление аренды", en: "Rental onboarding" },
   "nav.charges": { ru: "Начисления", en: "Charges" },
@@ -140,6 +141,10 @@ export const DICT: Record<string, Entry> = {
   "fleetBoard.arrangeUtilisation": { ru: "Загрузка", en: "Utilisation" },
   "fleetBoard.status": { ru: "Статус", en: "Status" },
   "fleetBoard.statusAvailable": { ru: "Доступен", en: "Available" },
+  "fleetBoard.statusOnRent": { ru: "В аренде", en: "On rent" },
+  "fleetBoard.statusReserved": { ru: "Забронирован", en: "Reserved" },
+  "fleetBoard.statusOverdue": { ru: "Просрочен", en: "Overdue" },
+  "fleetBoard.statusUnavailable": { ru: "Недоступен", en: "Unavailable" },
   "fleetBoard.statusInService": { ru: "В сервисе", en: "In service" },
   "fleetBoard.statusSold": { ru: "Продан", en: "Sold" },
   "fleetBoard.statusManagedHint": {

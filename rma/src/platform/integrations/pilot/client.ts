@@ -324,7 +324,15 @@ class MultiPilotClient implements PilotClient {
         continue;
       }
       for (const v of r.value) {
-        if (v.imei && !byImei.has(v.imei)) byImei.set(v.imei, v);
+        // The same device can sit in two accounts (cars move between brands);
+        // keep the freshest real fix, not whichever account answered first.
+        const prev = byImei.get(v.imei);
+        const hasPos = (x: PilotFleetVehicle) => x.lat !== 0 || x.lon !== 0;
+        const better =
+          !prev ||
+          (hasPos(v) && !hasPos(prev)) ||
+          (hasPos(v) === hasPos(prev) && v.lastFixAt > prev.lastFixAt);
+        if (v.imei && better) byImei.set(v.imei, v);
       }
     }
     return [...byImei.values()];

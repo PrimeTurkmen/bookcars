@@ -7,6 +7,7 @@ import { eq, desc, sql, isNull, isNotNull, and } from "drizzle-orm";
 import { getPilotClient } from "@/platform/integrations/pilot/client";
 import { normalizePilotVehicle } from "@/platform/integrations/pilot/normalize";
 import { canManageFleetForTenant } from "./policies";
+import { matchCarsToDevices, type MatchableCar } from "./gps-match";
 import { companyReadScope } from "@/platform/auth/scope";
 
 export interface FleetVehicle {
@@ -33,6 +34,9 @@ export interface FleetVehicle {
   oilChangeIntervalKm: number;
   gpsBlocked: boolean;
   imei?: string | null;
+  // Papers from RTA TARS (0083) — registration (mulkiya) and insurance expiry.
+  registrationExpiry?: string | null;
+  insuranceExpiry?: string | null;
   // The company currently HOLDING the car (its hand), if assigned. Shared-fleet
   // model: this is not an owner — it's who has the car right now. Shown as a
   // small badge on the fleet card.
@@ -234,6 +238,10 @@ export async function syncVehiclesFromPilot(tenantId: string) {
   });
 }
 
+function hasPosition(live: { lat: number; lon: number } | undefined): boolean {
+  return !!live && (live.lat !== 0 || live.lon !== 0);
+}
+
 export async function getFleetForTenant(tenantId: string): Promise<{
   mode: "live" | "mock";
   vehicles: FleetVehicle[];
@@ -253,11 +261,13 @@ export async function getFleetForTenant(tenantId: string): Promise<{
   const raw = await pilot.getFleet();
 
   // 3. Build a lookup by IMEI
-  const liveByImei = new Map(raw.map((v) => [v.imei, v]));
+  // IMEI first, then Pilot agent id, VIN and plate — cars made by the TARS
+  // sync or by hand have no IMEI and used to show no GPS at all.
+  const liveMatch = matchCarsToDevices(dbVehicles as MatchableCar[], raw);
 
   // 4. Merge DB + live data (derive status from live sensors when available)
   const vehicles: FleetVehicle[] = dbVehicles.map((dbv) => {
-    const live = dbv.imei ? liveByImei.get(dbv.imei) : undefined;
+    const live = liveMatch.get(dbv.id)?.device;
     // Business status is the availability truth (was being overwritten by the
     // GPS-derived status — a parked reserved/on-rent car then showed as
     // "available" and Babek double-booked it). Keep GPS as a separate signal.
@@ -283,13 +293,17 @@ export async function getFleetForTenant(tenantId: string): Promise<{
       oilChangeIntervalKm: dbv.oilChangeIntervalKm,
       gpsBlocked: live?.blocked ?? dbv.gpsBlocked,
       imei: dbv.imei,
+      registrationExpiry: dbv.registrationExpiry ?? null,
+      insuranceExpiry: dbv.insuranceExpiry ?? null,
       companyId: dbv.companyId,
       companyName: dbv.companyId ? companyNameById.get(dbv.companyId) ?? null : null,
-      lat: live?.lat,
-      lon: live?.lon,
+      // A device that reports 0,0 is linked but has no position yet: treat it
+      // as "no fix" so the UI says "No GPS" rather than a false "Parked".
+      lat: hasPosition(live) ? live?.lat : undefined,
+      lon: hasPosition(live) ? live?.lon : undefined,
       speed: live?.speed,
       ignition: live?.ignition,
-      lastFixAt: live?.lastFixAt,
+      lastFixAt: hasPosition(live) ? live?.lastFixAt : undefined,
     };
   });
 
@@ -297,9 +311,9 @@ export async function getFleetForTenant(tenantId: string): Promise<{
   // fleet visibility is holding-wide, so every fleet-role member sees the
   // unassigned live devices too (previously hidden from company-scoped users).
   const includeUnassigned = true;
-  const dbImeis = new Set(dbVehicles.map((v) => v.imei).filter(Boolean));
+  const matchedImeis = new Set([...liveMatch.values()].map((m) => m.device.imei));
   for (const live of raw) {
-    if (includeUnassigned && !dbImeis.has(live.imei)) {
+    if (includeUnassigned && !matchedImeis.has(live.imei)) {
       const { make, model } = normalizePilotVehicle({ name: live.name, plate: live.plate });
       vehicles.push({
         id: live.imei,

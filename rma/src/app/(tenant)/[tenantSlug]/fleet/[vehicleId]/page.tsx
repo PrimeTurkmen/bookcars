@@ -10,6 +10,10 @@ import {
 import { getVehicleAvailabilitySummary } from "@/modules/fleet/finder-queries";
 import { getVehiclePulse } from "@/modules/fleet/pulse-queries";
 import { VehiclePulsePanel } from "@/components/fleet/VehiclePulsePanel";
+import { VehiclePapersPanel } from "@/components/fleet/VehiclePapersPanel";
+import { getFleetPnl, getMoneyLines } from "@/modules/finance/queries";
+import { MoneyForm } from "@/components/finance/MoneyForm";
+import { MoneyLines, aed } from "@/components/finance/MoneyLines";
 import { VehicleCalendar } from "@/components/fleet/VehicleCalendar";
 import { VehicleArchive } from "@/components/fleet/VehicleArchive";
 import { VehicleKaitenPanel } from "@/components/fleet/VehicleKaitenPanel";
@@ -83,12 +87,14 @@ export default async function VehicleCardPage({
 
   const lang = await getServerLang();
 
-  const [events, documents, availability, pulse, serviceHistory] = await Promise.all([
+  const [events, documents, availability, pulse, serviceHistory, pnl, moneyLines] = await Promise.all([
     getVehicleTimeline(tenantSlug, vehicleId, from.toISOString(), to.toISOString()),
     getVehicleDocuments(tenantSlug, vehicleId),
     getVehicleAvailabilitySummary(tenant.id, vehicleId),
     getVehiclePulse(tenant.id, { vehicleId, make: vehicle.make, model: vehicle.model }),
     getVehicleServiceHistory(tenantSlug, vehicleId),
+    getFleetPnl(tenant.id, { from: null, to: null }).then((x) => x.cars.find((c) => c.vehicleId === vehicleId) ?? null).catch(() => null),
+    getMoneyLines(tenant.id, { from: null, to: null }, vehicleId, 100).catch(() => []),
   ]);
 
   const status = STATUS[vehicle.status] ?? { label: vehicle.status, tone: "neutral" as const };
@@ -169,6 +175,33 @@ export default async function VehicleCardPage({
           />
         </dl>
       </div>
+
+      {/* Registration (mulkiya) + insurance, flagged when expired or due within a month. */}
+      <VehiclePapersPanel
+        registrationIssued={vehicle.registrationIssued ?? null}
+        registrationExpiry={vehicle.registrationExpiry ?? null}
+        insuranceCompany={vehicle.insuranceCompany ?? null}
+        insurancePolicy={vehicle.insurancePolicy ?? null}
+        insuranceType={vehicle.insuranceType ?? null}
+        insuranceExpiry={vehicle.insuranceExpiry ?? null}
+        tarsCheckedAt={vehicle.tarsCheckedAt ?? null}
+      />
+
+      {/* Income & expenses of this car; the fleet total is /finance. */}
+      <section className="mb-5 rounded-card border border-line bg-surface shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-2">Income &amp; expenses · Приход и расход</span>
+          <a href={`/${tenantSlug}/finance`} className="text-xs text-ink-3 hover:text-brand-700">All cars →</a>
+        </div>
+        <div className="grid grid-cols-2 gap-3 px-4 py-3 text-sm sm:grid-cols-4">
+          <div><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Rental income</div><div className="font-semibold tnum text-success">{aed(pnl?.rentalIncome ?? 0)}</div></div>
+          <div><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Other income</div><div className="font-semibold tnum text-success">{aed(pnl?.otherIncome ?? 0)}</div></div>
+          <div><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Expenses</div><div className="font-semibold tnum text-danger">{aed(pnl?.expenses ?? 0)}</div></div>
+          <div><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Profit (all time)</div><div className={`font-semibold tnum ${(pnl?.profit ?? 0) < 0 ? "text-danger" : "text-success"}`}>{aed(pnl?.profit ?? 0)}</div></div>
+        </div>
+        <div className="border-t border-line-soft"><MoneyForm tenantSlug={tenantSlug} vehicleId={vehicleId} /></div>
+        <div className="border-t border-line-soft"><MoneyLines lines={moneyLines} tenantSlug={tenantSlug} showCar={false} /></div>
+      </section>
 
       {/* "Пульс машины" — live demand signal (open deals wanting this car). */}
       <VehiclePulsePanel pulse={pulse} tenantSlug={tenantSlug} />

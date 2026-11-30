@@ -34,6 +34,11 @@ export interface MappedVehicle {
   year: number | null;
   status: string | null; // CRM status, null = unrecognized → leave untouched
   registrationExpiry: string | null; // date "2027-09-27"
+  registrationIssued: string | null;
+  insuranceCompany: string | null;
+  insurancePolicy: string | null;
+  insuranceType: string | null;
+  insuranceExpiry: string | null;
   tarsDid: string;
 }
 
@@ -110,6 +115,11 @@ export function mapTarsVehicle(v: TarsVehicle): MappedVehicle | null {
     year: typeof v.modelYear === "number" ? v.modelYear : null,
     status: (v.status && VEHICLE_STATUS[v.status]) || null,
     registrationExpiry: dateOnly(v.details?.registration?.expiryDate),
+    registrationIssued: dateOnly(v.details?.registration?.issuedDate),
+    insuranceCompany: en(v.details?.insurance?.company),
+    insurancePolicy: v.details?.insurance?.policyNumber != null ? String(v.details.insurance.policyNumber).trim() || null : null,
+    insuranceType: en(v.details?.insurance?.policyType),
+    insuranceExpiry: dateOnly(v.details?.insurance?.expiryDate),
     tarsDid: v.did,
   };
 }
@@ -465,6 +475,13 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
         plate: m.plate,
         vin: m.vin,
         registrationExpiry: m.registrationExpiry,
+        // A TARS blank never wipes a value already in the CRM.
+        ...(m.registrationIssued ? { registrationIssued: m.registrationIssued } : {}),
+        ...(m.insuranceCompany ? { insuranceCompany: m.insuranceCompany } : {}),
+        ...(m.insurancePolicy ? { insurancePolicy: m.insurancePolicy } : {}),
+        ...(m.insuranceType ? { insuranceType: m.insuranceType } : {}),
+        ...(m.insuranceExpiry ? { insuranceExpiry: m.insuranceExpiry } : {}),
+        tarsCheckedAt: new Date(),
         updatedAt: new Date(),
         ...(m.status ? { status: m.status } : {}),
       };
