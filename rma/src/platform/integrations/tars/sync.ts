@@ -475,18 +475,31 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
     }
 
     // ── Customers ───────────────────────────────────────────────────────────
+    // customer_tenant_phone_tail9_uidx allows one customer per phone. TARS does not: two
+    // contract holders can register the same mobile (seen 2026-11-30). The first holder keeps
+    // the phone; a later one is saved without it and the number is kept in notes, so one
+    // shared phone can never abort the whole sync.
+    const phoneOwner = new Map<string, string>();
+    for (const row of await tx.select({ id: customer.id, phone: customer.phone }).from(customer)) {
+      const tail = phoneTail9(row.phone);
+      if (tail) phoneOwner.set(tail, row.id);
+    }
     for (const item of plan.customers) {
       const m = item.mapped;
       const key = m.emiratesId ?? phoneTail9(m.phone) ?? m.tarsDid ?? m.name;
+      const tail = phoneTail9(m.phone);
+      const owner = tail ? phoneOwner.get(tail) : undefined;
+      const phoneTaken = Boolean(owner && owner !== item.existingId);
       const data = {
         name: m.name,
-        phone: m.phone,
+        ...(phoneTaken ? {} : { phone: m.phone }),
         email: m.email,
         emiratesId: m.emiratesId,
         updatedAt: new Date(),
       };
       if (item.existingId) {
         await tx.update(customer).set(data).where(eq(customer.id, item.existingId));
+        if (tail && !phoneTaken) phoneOwner.set(tail, item.existingId);
         customerIdByKey.set(key, item.existingId);
         counts.customersUpdated++;
       } else {
@@ -495,6 +508,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
           .values({
             tenantId,
             ...data,
+            ...(phoneTaken ? { notes: `TARS phone ${m.phone} is already registered to another customer` } : {}),
             source: "tars",
             externalId: m.tarsDid,
             externalSource: m.tarsDid ? "tars" : null,
@@ -502,12 +516,17 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
           .returning({ id: customer.id });
         const row = Array.isArray(rows) ? rows[0] : rows;
         customerIdByKey.set(key, (row as { id: string }).id);
+        if (tail && !phoneTaken) phoneOwner.set(tail, (row as { id: string }).id);
         counts.customersInserted++;
       }
     }
 
     // ── Rentals ─────────────────────────────────────────────────────────────
-    for (const item of plan.rentals) {
+    // Close contracts before opening new ones: a car's previous contract is often still
+    // "active" in the CRM when TARS already holds the next one, and rental_no_overlap_active
+    // rejects the new row until the old one is completed.
+    const orderedRentals = [...plan.rentals].sort((x, y) => Number(x.mapped.status !== "completed") - Number(y.mapped.status !== "completed"));
+    for (const item of orderedRentals) {
       const m = item.mapped;
       const vehicleId = vehicleIdByVin.get(m.vehicleVin);
       const custKey = m.customer.emiratesId ?? phoneTail9(m.customer.phone) ??
@@ -552,7 +571,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
             total: 0,
             status: m.status ?? "reserved",
             tarsDocumentNumber: m.documentNumber,
-            ...tarsVerified,
+            ...(m.tarsStatus ? { tarsStatus: m.tarsStatus, ...(m.tarsStatus === "CLOSED" ? { tarsClosedAt: new Date() } : {}) } : {}),
             // Already in TARS, so it has finished onboarding; the column default is "new_lead".
             onboardingStage: "tars",
           });
