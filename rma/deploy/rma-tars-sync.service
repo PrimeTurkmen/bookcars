@@ -1,0 +1,11 @@
+[Unit]
+Description=RMA CRM: pull contracts, cars and customers from TARS
+After=rma-tars-gateway.service docker.service
+Requires=rma-tars-gateway.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rma-crm/platform
+ExecStart=/opt/rma-crm/platform/scripts/run-tars-sync-on-server.sh
+ExecStartPost=/usr/bin/systemctl start --no-block rma-rental-operations.service
+TimeoutStartSec=900
