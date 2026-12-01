@@ -91,11 +91,14 @@ export async function confirmTarsUpload(
   const home = await requireFleetHomeTenantId();
   return withDrizzleTenant(home, async (tx) => {
     const [current] = await tx
-      .select({ contractUrl: rental.contractUrl, tarsDocumentNumber: rental.tarsDocumentNumber, dealId: rental.dealId })
+      .select({ contractUrl: rental.contractUrl, tarsDocumentNumber: rental.tarsDocumentNumber, dealId: rental.dealId, agreementNumber: rental.agreementNumber, signedAt: rental.taqeeqSignedAt })
       .from(rental)
       .where(eq(rental.id, rentalId))
       .limit(1);
     if (!current) throw new Error("Rental not found");
+    // Contracts made in the CRM carry an agreement number; for those the signature is a
+    // recorded fact, not a tick box, and TARS registration waits for it.
+    if (current.agreementNumber && !current.signedAt) throw new Error("The customer has not signed the contract yet");
     if (current.tarsDocumentNumber && current.tarsDocumentNumber !== normalizedDocument) {
       throw new Error(`This rental is already linked to TARS document ${current.tarsDocumentNumber}`);
     }

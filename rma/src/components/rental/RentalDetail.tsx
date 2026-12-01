@@ -580,6 +580,7 @@ export function RentalDetail({
                 tenantSlug={tenantSlug}
                 rentalId={r.id}
                 agreementNumber={r.agreementNumber ?? null}
+                signedAt={r.taqeeqSignedAt ?? null}
                 contractUrl={r.contractUrl ?? null}
                 tarsDocumentNumber={r.tarsDocumentNumber ?? null}
                 customerName={customerName ?? "Unknown"}

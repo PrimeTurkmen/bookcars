@@ -15,6 +15,8 @@ interface Props {
   rentalId: string;
   /** RMA agreement number printed on the contract; the TARS application must carry the same one. */
   agreementNumber?: string | null;
+  /** When the customer signed in the CRM; the TARS step opens only after that. */
+  signedAt?: Date | null;
   contractUrl: string | null;
   tarsDocumentNumber: string | null;
   customerName: string;
@@ -162,6 +164,62 @@ export function TarsSection(props: Props) {
       <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
         <Badge tone="success"><CheckCircle2 className="h-3.5 w-3.5" /> Uploaded to TARS</Badge>
         <span className="text-sm font-medium text-ink tnum">{uploadedDocument}</span>
+      </div>
+    );
+  }
+
+  // RMA today: the contract is registered in TARS by a person; the CRM shows exactly what to
+  // enter and records the result. The old "download a JSON package and run a script" flow
+  // is gone from this screen — it only made sense to a developer.
+  if (!props.autoEnabled) {
+    const dubai = (iso: string) => new Date(new Date(iso).getTime() + 4 * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+    const rows: Array<[string, string]> = [
+      ["Agreement number", props.agreementNumber ?? "—"],
+      ["Customer", `${props.customerName}${props.customerEmiratesId ? ` · EID ${props.customerEmiratesId}` : ""}`],
+      ["Car", `${props.vehiclePlate}${props.vehicleVin ? ` · VIN ${props.vehicleVin}` : ""}`],
+      ["From", dubai(props.startAt)],
+      ["To", dubai(props.returnAt)],
+      ["Odometer / fuel", `${props.startOdometer ?? "—"} km · ${props.startFuelPercent ?? "—"} %`],
+      ["Location", "Dubai"],
+    ];
+    return (
+      <div className="space-y-3 border-t border-line-soft pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-ink">TARS registration</p>
+          <Badge tone="neutral">Not in TARS yet</Badge>
+        </div>
+        {!props.signedAt ? (
+          <p className="text-xs text-ink-3">Opens after the customer has signed the contract.</p>
+        ) : !props.agreementNumber || !props.vehicleVin ? (
+          <p className="text-xs text-warn">{!props.vehicleVin ? "Add the vehicle VIN first." : "Create the contract first; it assigns the agreement number."}</p>
+        ) : (
+          <>
+            <p className="text-xs text-ink-2">Register the contract in TARS with exactly these values, then confirm below.</p>
+            <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1 rounded-field bg-sunken p-3 text-sm">
+              {rows.map(([label, value]) => (<div key={label} className="contents"><dt className="text-ink-3">{label}</dt><dd className="min-w-0 break-words font-medium text-ink tnum">{value}</dd></div>))}
+            </dl>
+            {props.canManage && (
+              <div className="flex flex-wrap items-end gap-2">
+                <div><Label htmlFor="tars-document">Number shown in TARS</Label><Input id="tars-document" value={documentNumber || props.agreementNumber} onChange={(e) => setDocumentNumber(e.target.value)} className="w-48" /></div>
+                <Button size="sm" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const number = (documentNumber || props.agreementNumber || "").trim();
+                    await confirmTarsUpload(props.tenantId, props.rentalId, number, props.tenantSlug, true);
+                    setUploadedDocument(number);
+                    window.location.reload();
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Failed to record the TARS registration");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}><CheckCircle2 className="h-4 w-4" /> {busy ? "Saving…" : "Registered in TARS"}</Button>
+              </div>
+            )}
+          </>
+        )}
+        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       </div>
     );
   }
