@@ -6,6 +6,7 @@ import { claude } from "@/platform/ai/providers/claude";
 import { document } from "@/platform/db/schema";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { parseRecognizedCustomerData, parseRecognizedVehicleData } from "./recognition";
+import { deepseekVisionAvailable, extractFieldsWithDeepseek } from "./deepseek-vision";
 
 const CUSTOMER_PROMPT = `Extract the renter's details from this Emirates ID, passport, UAE driving licence, or international driving permit. Return only fields clearly printed on the document. Use ISO YYYY-MM-DD dates. Never guess. Fields: name, phone, email, dateOfBirth, nationality, address, emiratesId, emiratesIdIssue, emiratesIdExpiry, passportNumber, passportIssue, passportExpiry, driverLicenseNumber, driverLicenseIssue, driverLicenseExpiry.`;
 const VEHICLE_PROMPT = `Extract the vehicle details from this UAE registration card (Mulkiya). Return only fields clearly printed on the document. Use ISO YYYY-MM-DD dates. Never guess. Fields: vin (17-character chassis/VIN), plate, make, model, year (four digits), colour, registrationExpiry.`;
@@ -36,10 +37,10 @@ export async function runDocumentRecognition(tenantId: string, documentId: strin
   if (!doc || (!isCustomer && !isVehicle)) {
     throw new Error("Choose a customer ID, passport, licence or vehicle Mulkiya document");
   }
-  if (!claude) {
+  if (!claude && !deepseekVisionAvailable()) {
     await updateRecognition(tenantId, documentId, {
       recognitionStatus: "manual_required",
-      recognitionError: "ANTHROPIC_API_KEY is not configured; enter the document details manually",
+      recognitionError: "No recognition provider is configured (ANTHROPIC_API_KEY or DEEPSEEK_API_KEY); enter the document details manually",
     });
     return;
   }
@@ -56,6 +57,18 @@ export async function runDocumentRecognition(tenantId: string, documentId: strin
     if (content.length === 0) throw new Error("Automatic recognition supports PDF, JPEG, PNG and WebP");
 
     const fields = isVehicle ? VEHICLE_FIELDS : CUSTOMER_FIELDS;
+    // RMA runs on DeepSeek (owner decision 2026-12-01): its chat model reads photos. Claude
+    // stays the provider wherever ANTHROPIC_API_KEY is configured.
+    if (!claude) {
+      const raw = await extractFieldsWithDeepseek({ mimeType: doc.mimeType, base64: data, prompt: isVehicle ? VEHICLE_PROMPT : CUSTOMER_PROMPT, fields });
+      await updateRecognition(tenantId, documentId, {
+        recognitionStatus: "review_required",
+        recognizedData: isVehicle ? parseRecognizedVehicleData(raw) : parseRecognizedCustomerData(raw),
+        recognitionError: null,
+        recognizedAt: new Date(),
+      });
+      return;
+    }
     const tool = {
       name: isVehicle ? "record_vehicle_document" : "record_customer_document",
       description: "Record only fields clearly visible on the document",
