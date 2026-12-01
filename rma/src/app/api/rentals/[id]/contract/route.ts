@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { nextAgreementNumber } from "@/modules/rental/agreement-number";
 import { auth } from "@/platform/auth";
 import { getTenantRoles, isPlatformAdmin } from "@/platform/auth/authorization";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
@@ -53,8 +54,16 @@ export async function POST(
       if (!row.c.documentsReviewedAt) {
         throw new Error("Review and apply the customer's document data before generating a contract");
       }
+      // The agreement number is assigned once, in order, and stays with the rental.
+      let agreementNumber = row.r.agreementNumber;
+      if (!agreementNumber) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`agreement-number:${tenantId}`}))`);
+        const used = await tx.select({ a: rental.agreementNumber, t: rental.tarsDocumentNumber }).from(rental);
+        agreementNumber = nextAgreementNumber(row.r.startDate, used.flatMap((u) => [u.a, u.t]));
+        await tx.update(rental).set({ agreementNumber, updatedAt: new Date() }).where(eq(rental.id, rentalId));
+      }
       const data: RentalContractPdfData = {
-        reference: rentalId.slice(0, 8).toUpperCase(),
+        reference: agreementNumber,
         companyName: "RMA Car Rental LLC S.O.C",
         companySlug: "rma",
         customerName: row.c.name,
@@ -105,7 +114,7 @@ export async function POST(
       rentalId,
       actorId: session.user.id,
       bytes,
-      filename: `rma-rental-contract-${rentalId.slice(0, 8)}.pdf`,
+      filename: `rma-rental-contract-${pdfData.data.reference}.pdf`,
       source: "generated",
     });
     return NextResponse.json(result);

@@ -68,7 +68,7 @@ export type SigningView =
   | { state: "invalid" }
   | { state: "expired" }
   | { state: "signed"; signerName: string | null; signedAt: Date | null }
-  | { state: "pending"; tenantId: string; signatureId: string; rentalId: string; customerName: string; car: string; plate: string; startDate: Date; returnDate: Date; total: number; deposit: number; unsignedContractUrl: string };
+  | { state: "pending"; tenantId: string; signatureId: string; rentalId: string; customerName: string; car: string; plate: string; startDate: Date; returnDate: Date; total: number; deposit: number; unsignedContractUrl: string; agreementNumber: string | null };
 
 /**
  * Resolve a link token. The token is the only credential, so this is the authorisation
@@ -87,7 +87,7 @@ export async function verifySigningToken(token: string): Promise<SigningView> {
   return {
     state: "pending", tenantId: sig.tenantId, signatureId: sig.id, rentalId: sig.rentalId, customerName: row.customerName,
     car: `${row.make} ${row.model}`, plate: row.plate, startDate: row.r.startDate, returnDate: row.r.returnDate,
-    total: row.r.total, deposit: row.r.deposit, unsignedContractUrl: sig.unsignedContractUrl,
+    total: row.r.total, deposit: row.r.deposit, unsignedContractUrl: sig.unsignedContractUrl, agreementNumber: row.r.agreementNumber,
   };
 }
 
@@ -123,11 +123,11 @@ export async function completeSigning(token: string, input: { signatureDataUrl: 
   try {
     const officer = claimed.createdBy ? (await db.select({ name: user.name }).from(user).where(eq(user.id, claimed.createdBy)).limit(1))[0]?.name : null;
     const signed = await signRentalContractPdf(await contractBytes(view.tenantId, view.unsignedContractUrl), {
-      signaturePng, signerName, signedAt, signerIp: input.ip, reference: view.rentalId.slice(0, 8).toUpperCase(), officerName: officer,
+      signaturePng, signerName, signedAt, signerIp: input.ip, reference: view.agreementNumber ?? view.rentalId.slice(0, 8).toUpperCase(), officerName: officer,
     });
     const stored = await storeRentalContract({
       tenantId: view.tenantId, rentalId: view.rentalId, bytes: signed, actorId: null, source: "signed", replaceExisting: true,
-      filename: `rma-rental-contract-signed-${view.rentalId.slice(0, 8)}.pdf`,
+      filename: `rma-rental-contract-signed-${view.agreementNumber ?? view.rentalId.slice(0, 8)}.pdf`,
     });
     await withDrizzleTenant(view.tenantId, async (tx) => {
       await tx.update(rentalSignature).set({ signedContractUrl: stored.url }).where(eq(rentalSignature.id, view.signatureId));

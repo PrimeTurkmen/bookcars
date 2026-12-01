@@ -88,6 +88,7 @@ type Rental = {
   contractUrl?: string | null;
   tarsDocumentNumber?: string | null;
   tarsStatus?: string | null;
+  agreementNumber?: string | null;
   taqeeqSignedAt?: Date | null;
   tarsSubmissionStatus?: string;
   tarsSubmissionHash?: string | null;
@@ -384,7 +385,7 @@ export function RentalDetail({
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-ink">
-              Rental <span className="tnum">{r.id.slice(0, 8)}</span>
+              Rental <span className="tnum">{r.agreementNumber ?? r.id.slice(0, 8)}</span>
             </h1>
             <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>
               <span className={r.status === "cancelled" ? "line-through" : undefined}>{r.status}</span>
@@ -578,6 +579,7 @@ export function RentalDetail({
                 tenantId={tenantId}
                 tenantSlug={tenantSlug}
                 rentalId={r.id}
+                agreementNumber={r.agreementNumber ?? null}
                 contractUrl={r.contractUrl ?? null}
                 tarsDocumentNumber={r.tarsDocumentNumber ?? null}
                 customerName={customerName ?? "Unknown"}

@@ -13,6 +13,8 @@ interface Props {
   tenantId: string;
   tenantSlug: string;
   rentalId: string;
+  /** RMA agreement number printed on the contract; the TARS application must carry the same one. */
+  agreementNumber?: string | null;
   contractUrl: string | null;
   tarsDocumentNumber: string | null;
   customerName: string;
@@ -41,7 +43,7 @@ export function TarsSection(props: Props) {
   const initialReview = props.initialSubmission && props.submissionHash ? { hash: props.submissionHash, submission: props.initialSubmission } : null;
   const router = useRouter();
   const [signatureConfirmed, setSignatureConfirmed] = useState(false);
-  const [agreementNumber, setAgreementNumber] = useState(props.initialSubmission?.handoff.agreementNumber ?? props.rentalId.slice(0, 8).toUpperCase());
+  const [agreementNumber, setAgreementNumber] = useState(props.initialSubmission?.handoff.agreementNumber ?? props.agreementNumber ?? props.rentalId.slice(0, 8).toUpperCase());
   const [location, setLocation] = useState(props.initialSubmission?.handoff.rental.location ?? "Dubai");
   const [odometer, setOdometer] = useState(props.initialSubmission?.handoff.rental.odometer.toString() ?? props.startOdometer?.toString() ?? props.vehicleOdometer?.toString() ?? "");
   const [fuelPercent, setFuelPercent] = useState(props.initialSubmission?.handoff.rental.fuelPercent.toString() ?? props.startFuelPercent?.toString() ?? "");
