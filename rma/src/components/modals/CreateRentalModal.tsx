@@ -29,6 +29,7 @@ export function CreateRentalModal({
   initialStartDate,
   initialReturnDate,
   initialCustomerName,
+  initialCustomerId,
   onClose,
   onCreated,
 }: {
@@ -44,13 +45,15 @@ export function CreateRentalModal({
   initialReturnDate?: string; // yyyy-mm-dd
   /** Prefill the customer searchbox (e.g. launched from a lead card). */
   initialCustomerName?: string;
+  /** Preselect an existing customer (launched from the customer card). */
+  initialCustomerId?: string;
   onClose: () => void;
-  onCreated?: () => void;
+  onCreated?: (rentalId?: string) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [customerId, setCustomerId] = useState("");
+  const [customerId, setCustomerId] = useState(initialCustomerId ?? "");
   const [customerName, setCustomerName] = useState(initialCustomerName ?? "");
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [vehicleId, setVehicleId] = useState(initialVehicleId ?? "");
@@ -151,7 +154,7 @@ export function CreateRentalModal({
         setError(res.error);
         return;
       }
-      onCreated?.();
+      onCreated?.(res.rental.id);
       onClose();
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "Failed to create rental");

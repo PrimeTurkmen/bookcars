@@ -18,6 +18,7 @@ import { CustomerActions } from "@/components/crm/CustomerActions";
 import { BackLink } from "@/components/ui/BackLink";
 import { recordHref, safeReturnHref } from "@/lib/return-navigation";
 import { DocumentPanel } from "@/components/documents/DocumentPanel";
+import { BookingProposalPanel } from "@/components/crm/BookingProposalPanel";
 
 const money = (n: number | null | undefined) => `${(n ?? 0).toLocaleString()} AED`;
 
@@ -84,6 +85,13 @@ export default async function CustomerDetailPage({
           <Field label="Documents reviewed" value={c.documentsReviewedAt ? new Date(c.documentsReviewedAt).toLocaleString() : "Pending review"} />
         </div>
       </Card>
+
+      {t.modules.includes("rentals") && (
+        <Card className="mt-6 p-5">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">Next step · book a car</h2>
+          <BookingProposalPanel tenantId={t.id} tenantSlug={tenantSlug} actorId={session.user.id} customerId={id} customerName={c.name} documentsReviewed={Boolean(c.documentsReviewedAt)} />
+        </Card>
+      )}
 
       <div className="mt-6">
         <DocumentPanel tenantId={t.id} entityType="customer" entityId={id} entityLabel={c.name} />

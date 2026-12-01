@@ -1,0 +1,103 @@
+import "server-only";
+import { and, desc, eq, gte, ne, or, sql } from "drizzle-orm";
+import { customer, message, rental, vehicle } from "@/platform/db/schema";
+import { withDrizzleTenant } from "@/platform/tenancy/rls";
+import { matchVehicles, parseChatBookingFacts, type ChatBookingFacts } from "./booking-proposal-rules";
+
+export interface BookingProposal {
+  facts: ChatBookingFacts;
+  messagesRead: number;
+  lastMessageAt: Date | null;
+  candidates: Array<{ id: string; label: string; plate: string; available: boolean; busyUntil: string | null }>;
+  note: string | null;
+}
+
+async function readChatWithDeepseek(lines: string[], today: string): Promise<ChatBookingFacts> {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) throw new Error("DEEPSEEK_API_KEY is not configured");
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    signal: AbortSignal.timeout(60_000),
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: process.env.CHAT_EXTRACTION_DEEPSEEK_MODEL?.trim() || "deepseek-flash",
+      max_tokens: 300,
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: `You read a WhatsApp chat between a car-rental company in Dubai and one customer. Today is ${today}. Return ONE JSON object with exactly these keys: car (the car the customer wants, as they wrote it, or null), startDate (YYYY-MM-DD or null), endDate (YYYY-MM-DD or null), days (rental length in days or null), dailyRateAed (the daily price AGREED in the chat or null), totalAed (the total price AGREED in the chat or null). Use the latest request if the customer changed their mind. A date without a year means the next such date on or after today. Never invent a value: use null when it was not said. A price only counts when staff stated it or the customer accepted it.`,
+        },
+        { role: "user", content: lines.join("\n").slice(-6000) },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`Chat reading failed: HTTP ${res.status}`);
+  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  try {
+    return parseChatBookingFacts(JSON.parse(body.choices?.[0]?.message?.content ?? ""));
+  } catch {
+    throw new Error("Chat reading returned no structured data");
+  }
+}
+
+/**
+ * What the customer asked for in WhatsApp, matched to real fleet cars with availability.
+ * A proposal only: the booking is created by the manager in the normal New-booking form.
+ */
+export async function proposeBookingFromChat(home: string, customerId: string, now = new Date()): Promise<BookingProposal> {
+  const data = await withDrizzleTenant(home, async (tx) => {
+    const [person] = await tx.select({ phone: customer.phone }).from(customer).where(eq(customer.id, customerId)).limit(1);
+    if (!person) throw new Error("Customer not found");
+    const tail = (person.phone ?? "").replace(/\D/g, "").slice(-9);
+    const digits = (value: unknown) => sql`right(regexp_replace(coalesce(${value}, ''), '\\D', '', 'g'), 9)`;
+    const chat = tail.length < 9 ? [] : await tx.select({ direction: message.direction, body: message.body, createdAt: message.createdAt })
+      .from(message).where(and(
+        eq(message.channel, "whatsapp"),
+        gte(message.createdAt, new Date(now.getTime() - 21 * 86_400_000)),
+        or(
+          and(eq(message.direction, "inbound"), sql`${tail} in (${digits(message.fromPn)}, ${digits(message.from)})`),
+          and(eq(message.direction, "outbound"), sql`${digits(message.to)} = ${tail}`),
+        ),
+      )).orderBy(desc(message.createdAt)).limit(40);
+    const fleet = await tx.select({ id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate })
+      .from(vehicle).where(and(eq(vehicle.division, "rent"), ne(vehicle.status, "sold"))).orderBy(vehicle.make, vehicle.model);
+    return { chat: chat.reverse(), fleet };
+  });
+
+  const lines = data.chat
+    .filter((row) => row.body && !/^\[(image|video|voice|voice\/audio|document|sticker|location|contact)\]$/.test(row.body.trim()))
+    .map((row) => `${row.direction === "inbound" ? "Customer" : "Staff"} (${row.createdAt.toISOString().slice(0, 10)}): ${row.body}`);
+  const empty: ChatBookingFacts = { car: null, startDate: null, endDate: null, days: null, dailyRateAed: null, totalAed: null };
+  if (lines.length === 0) {
+    return { facts: empty, messagesRead: 0, lastMessageAt: null, candidates: [], note: "No WhatsApp messages from this customer's phone in the last 21 days." };
+  }
+
+  const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10); // Dubai date
+  const facts = await readChatWithDeepseek(lines, today);
+  const matched = matchVehicles(facts.car, data.fleet);
+  const candidates = await withDrizzleTenant(home, async (tx) => {
+    const out: BookingProposal["candidates"] = [];
+    for (const car of matched.slice(0, 8)) {
+      let busyUntil: string | null = null;
+      if (facts.startDate && facts.endDate) {
+        const [clash] = await tx.select({ returnDate: rental.returnDate, extensionStatus: rental.extensionStatus }).from(rental).where(and(
+          eq(rental.vehicleId, car.id),
+          sql`${rental.status} in ('reserved', 'active')`,
+          sql`${rental.startDate} < ${`${facts.endDate}T23:59:59Z`}::timestamptz`,
+          sql`(${rental.extensionStatus} = 'long_term' or ${rental.returnDate} > ${`${facts.startDate}T00:00:00Z`}::timestamptz)`,
+        )).limit(1);
+        if (clash) busyUntil = clash.extensionStatus === "long_term" ? "long-term" : clash.returnDate.toISOString().slice(0, 10);
+      }
+      out.push({ id: car.id, label: `${car.make} ${car.model}`, plate: car.plate, available: busyUntil === null, busyUntil });
+    }
+    return out.sort((a, b) => Number(b.available) - Number(a.available));
+  });
+  const note = !facts.car ? "The customer did not name a car."
+    : matched.length === 0 ? `No car in the fleet matches "${facts.car}".`
+    : !facts.startDate || !facts.endDate ? "Dates are incomplete, so availability was not checked."
+    : candidates.every((c) => !c.available) ? "Every matching car is booked for these dates."
+    : null;
+  return { facts, messagesRead: lines.length, lastMessageAt: data.chat[data.chat.length - 1]?.createdAt ?? null, candidates, note };
+}
