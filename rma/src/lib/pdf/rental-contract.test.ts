@@ -44,3 +44,21 @@ describe("RMA rental contract", () => {
     expect(pdf.getTitle()).toBe("RMA Vehicle Rental Contract 36ACBA19");
   });
 });
+
+describe("order type printed on the contract", () => {
+  it("is weekly from 7 days, with the price of seven days", async () => {
+    const { contractTerm } = await import("./rental-contract");
+    expect(contractTerm(7, 900, 6300)).toEqual({ type: "weekly", rate: 6300 });
+    expect(contractTerm(10, 900, 9000)).toEqual({ type: "weekly", rate: 6300 });
+  });
+  it("is monthly for 28 to 31 days, billed as 30 days", async () => {
+    const { contractTerm } = await import("./rental-contract");
+    expect(contractTerm(28, 200, 6000)).toEqual({ type: "monthly", rate: 6000 });
+    expect(contractTerm(31, 200, 6000)).toEqual({ type: "monthly", rate: 6000 });
+    expect(contractTerm(45, 200, 9000)).toEqual({ type: "monthly", rate: 6000 });
+  });
+  it("is daily below a week", async () => {
+    const { contractTerm } = await import("./rental-contract");
+    expect(contractTerm(3, 900, 2700)).toEqual({ type: "daily", rate: 900 });
+  });
+});

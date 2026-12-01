@@ -34,6 +34,8 @@ export interface MappedVehicle {
   year: number | null;
   status: string | null; // CRM status, null = unrecognized → leave untouched
   registrationExpiry: string | null; // date "2027-09-27"
+  /** Body colour as registered in TARS ("White"); printed on the rental contract. */
+  colour: string | null;
   tarsDid: string;
 }
 
@@ -110,6 +112,7 @@ export function mapTarsVehicle(v: TarsVehicle): MappedVehicle | null {
     year: typeof v.modelYear === "number" ? v.modelYear : null,
     status: (v.status && VEHICLE_STATUS[v.status]) || null,
     registrationExpiry: dateOnly(v.details?.registration?.expiryDate),
+    colour: en(v.color?.name),
     tarsDid: v.did,
   };
 }
@@ -467,6 +470,7 @@ export async function applyPlan(tenantId: string, plan: SyncPlan): Promise<SyncC
         registrationExpiry: m.registrationExpiry,
         updatedAt: new Date(),
         ...(m.status ? { status: m.status } : {}),
+        ...(m.colour ? { colour: m.colour } : {}),
       };
       if (item.existingId) {
         await tx

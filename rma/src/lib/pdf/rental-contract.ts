@@ -148,6 +148,17 @@ const VEHICLE_COLUMN = { center: 170, width: 104 }; // free gap 112 … 228
 const LESSEE_COLUMN = { center: 448, width: 110 }; // free gap 389 … 507
 const HEADER_BASELINE = 151.3; // rule at 154.1
 
+/**
+ * Order type and the rate printed with it (owner rule 2026-12-01): a month is 28–31 days
+ * and is billed as 30; a week or more is "weekly" with the price of 7 days; shorter is daily.
+ */
+export function contractTerm(totalDays: number | null | undefined, dailyRate: number | null | undefined, rentalSubtotal: number | null | undefined): { type: "daily" | "weekly" | "monthly"; rate: number | null } {
+  const days = totalDays ?? 0;
+  if (days >= 28) return { type: "monthly", rate: days <= 31 ? rentalSubtotal ?? null : dailyRate == null ? null : dailyRate * 30 };
+  if (days >= 7) return { type: "weekly", rate: dailyRate == null ? null : dailyRate * 7 };
+  return { type: "daily", rate: dailyRate ?? null };
+}
+
 type PDFFontLike = Awaited<ReturnType<PDFDocument["embedFont"]>>;
 
 export async function buildRentalContractPdf(data: RentalContractPdfData): Promise<Buffer> {
@@ -170,8 +181,7 @@ export async function buildRentalContractPdf(data: RentalContractPdfData): Promi
   at(data.reference, 462, HEADER_BASELINE, 170);
   at(dubaiDateParts(data.startDate)?.year, 581, 105, 27, 7);
 
-  const monthly = Boolean(data.totalDays && data.totalDays >= 28 && data.totalDays <= 31);
-  const rate = monthly ? data.rentalSubtotal : data.dailyRate;
+  const term = contractTerm(data.totalDays, data.dailyRate, data.rentalSubtotal);
   vehicle(0, data.vehicleMake);
   vehicle(1, data.vehicleModel);
   vehicle(2, data.vehicleColour);
@@ -180,8 +190,8 @@ export async function buildRentalContractPdf(data: RentalContractPdfData): Promi
   vehicle(5, data.dailyKmLimit ?? "");
   vehicle(6, data.extraKmFee ?? "3 /km");
   vehicle(7, data.exitFuelPercent == null ? "" : `${Math.round(data.exitFuelPercent)} %`);
-  vehicle(8, monthly ? "monthly" : "daily");
-  vehicle(9, rate == null ? "" : `${rate.toLocaleString("en-US")} AED / ${monthly ? "monthly" : "daily"}`);
+  vehicle(8, term.type);
+  vehicle(9, term.rate == null ? "" : `${term.rate.toLocaleString("en-US")} AED / ${term.type}`);
   vehicle(10, dateTime(data.startDate));
   vehicle(11, dateTime(data.returnDate));
   vehicle(12, dateTime(data.actualReturnDate));
@@ -190,7 +200,9 @@ export async function buildRentalContractPdf(data: RentalContractPdfData): Promi
   lessee(1, data.customerNationality);
   lessee(2, date(data.customerDob));
   lessee(3, data.customerPhone);
-  lessee(4, data.customerAddress ?? data.address);
+  // "Home Address" on this form is the delivery / drop-off area, which is Dubai unless the
+  // customer card says otherwise (owner rule 2026-12-01).
+  lessee(4, data.customerAddress?.trim() || data.address?.trim() || "Dubai");
   lessee(5, data.customerLicenseNumber);
   // row 6 "License Issued by" is not collected
   lessee(7, date(data.customerLicenseIssue));
