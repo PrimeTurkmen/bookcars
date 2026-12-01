@@ -29,6 +29,7 @@
 import makeWASocket, {
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
   DisconnectReason,
 } from "@whiskeysockets/baileys";
@@ -139,7 +140,13 @@ async function main() {
   mkdirSync(SESSION_DIR, { recursive: true });
   const pairRequest = readPairRequest();
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
-  const { version } = await fetchLatestBaileysVersion();
+  // The version list bundled with Baileys goes stale: on 2026-12-01 WhatsApp started
+  // closing every connect with status 405 because fetchLatestBaileysVersion() still
+  // announced 2.3000.1043857760. Ask WhatsApp Web itself for the current build and fall
+  // back to the bundled lookup only if that request fails.
+  const web = await fetchLatestWaWebVersion({}).catch(() => null);
+  const { version } = web?.version ? web : await fetchLatestBaileysVersion();
+  log(`using WhatsApp Web version ${version.join(".")}`);
 
   // Fresh pairings ride a connect cycle: the first socket dies with
   // 515 (restartRequired) or times out waiting for the scan (408). Those are
