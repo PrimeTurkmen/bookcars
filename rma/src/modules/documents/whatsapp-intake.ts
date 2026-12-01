@@ -6,6 +6,7 @@ import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { auditEvent, customer, document, message } from "@/platform/db/schema";
 import { mediaContentType, mediaFilePath } from "@/platform/media/token";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
+import { cropToDocument } from "./crop-document";
 import { deepseekVisionAvailable, readIdentityDocument } from "./deepseek-vision";
 import { parseRecognizedCustomerData } from "./recognition";
 import { documentCategoryFromFields, intakeCustomerName, senderPhoneDigits } from "./whatsapp-intake-rules";
@@ -69,8 +70,12 @@ export async function intakeWhatsAppDocuments(tenantId: string, opts: { commit: 
         if (opts.commit) await mark("unreadable");
         continue;
       }
-      const bytes = await readFile(filePath);
-      const mimeType = mediaContentType(mediaPath);
+      // Keep only the card: the review form then shows a clean document, and the reader
+      // is not distracted by the phone's viewer chrome. The untouched original stays in
+      // the WhatsApp media folder.
+      const original = await readFile(filePath);
+      const { bytes, cropped } = await cropToDocument(original);
+      const mimeType = cropped ? "image/jpeg" : mediaContentType(mediaPath);
       const read = await readIdentityDocument({ mimeType, bytes });
       const recognized = parseRecognizedCustomerData(read.fields);
       const verification = Object.fromEntries(Object.entries(read.checks).filter(([field]) => field in recognized));
@@ -85,7 +90,7 @@ export async function intakeWhatsAppDocuments(tenantId: string, opts: { commit: 
         continue;
       }
 
-      const key = `${randomUUID()}-${path.basename(mediaPath).replace(/[^a-zA-Z0-9.-]/g, "_")}`;
+      const key = `${randomUUID()}-${path.basename(mediaPath).replace(/[^a-zA-Z0-9.-]/g, "_").replace(/\.[a-zA-Z0-9]+$/, cropped ? ".jpg" : "$&")}`;
       const dir = path.join(process.cwd(), ".private-uploads", "documents");
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, key), bytes, { mode: 0o600 });

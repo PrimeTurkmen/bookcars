@@ -5,9 +5,17 @@ import { useRouter } from "next/navigation";
 import { getDocuments, deleteDocument } from "@/modules/documents/queries";
 import { uploadDocumentForEntity } from "@/modules/documents/actions";
 import { getWhatsAppDocumentMessages, importWhatsAppDocument } from "@/modules/documents/whatsapp-document-actions";
-import { FileText, X, Trash2, Paperclip } from "lucide-react";
+import { BookOpen, Car, CreditCard, FileText, Globe, X, Trash2, Paperclip } from "lucide-react";
 import { DocumentRecognition } from "./DocumentRecognition";
 import type { RecognizedCustomerData, RecognizedVehicleData } from "@/modules/documents/recognition";
+
+/** Identity documents are shown as what they are, not as a file name. */
+const IDENTITY_KIND: Record<string, { label: string; icon: typeof FileText }> = {
+  id: { label: "Emirates ID", icon: CreditCard },
+  license: { label: "Driving licence", icon: Car },
+  passport: { label: "Passport", icon: BookOpen },
+  international_license: { label: "International driving permit", icon: Globe },
+};
 
 const CATEGORIES = [
   { id: "contract", label: "Contract" },
@@ -177,15 +185,34 @@ export function DocumentPanel({ tenantId, entityType, entityId, entityLabel, onC
         <ul className="space-y-2">
           {docs.map((d) => (
             <li key={d.id} className="rounded-lg border border-line-soft bg-sunken px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <a href={`/api/files/${d.id}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 text-sm text-ink hover:text-ink">
-                  <FileText className="h-4 w-4 shrink-0 text-ink-3" />
-                  <span className="max-w-[200px] truncate">{d.filename}</span>
-                  <span className="rounded bg-sunken px-1.5 py-0.5 text-[10px] uppercase text-ink-2">{d.category.replaceAll("_", " ")}</span>
-                  <span className="text-[11px] text-ink-3">({(d.sizeBytes / 1024).toFixed(1)} KB)</span>
-                </a>
-                <button onClick={() => handleDelete(d.id)} className="rounded p-1 text-ink-3 hover:bg-danger-soft hover:text-danger" aria-label="Delete document"><Trash2 className="h-3.5 w-3.5" /></button>
-              </div>
+              {(() => {
+                const kind = entityType === "customer" ? IDENTITY_KIND[d.category] : undefined;
+                const KindIcon = kind?.icon ?? FileText;
+                const isImage = d.mimeType.startsWith("image/");
+                return (
+                  <div className="flex items-center justify-between gap-3">
+                    <a href={`/api/files/${d.id}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 text-sm text-ink hover:text-ink">
+                      {kind && isImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- private document streamed by the authenticated /api/files route
+                        <img src={`/api/files/${d.id}`} alt={kind.label} className="h-20 w-32 shrink-0 rounded-lg border border-line bg-surface object-cover object-top shadow-sm" />
+                      ) : (
+                        <KindIcon className="h-4 w-4 shrink-0 text-ink-3" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 font-semibold text-ink">
+                          {kind && <KindIcon className="h-4 w-4 shrink-0 text-brand-600" />}
+                          <span className="truncate">{kind?.label ?? d.filename}</span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] text-ink-3">
+                          {kind ? `${d.filename} · ` : <span className="mr-1 rounded bg-sunken px-1.5 py-0.5 uppercase">{d.category.replaceAll("_", " ")}</span>}
+                          {(d.sizeBytes / 1024).toFixed(1)} KB
+                        </span>
+                      </span>
+                    </a>
+                    <button onClick={() => handleDelete(d.id)} className="shrink-0 rounded p-1 text-ink-3 hover:bg-danger-soft hover:text-danger" aria-label="Delete document"><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div>
+                );
+              })()}
               {((entityType === "customer" && ["id", "license", "passport", "international_license"].includes(d.category)) ||
                 (entityType === "vehicle" && d.category === "mulkiya")) && d.recognitionStatus !== "not_requested" && (
                 <DocumentRecognition
