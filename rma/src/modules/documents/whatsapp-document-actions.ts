@@ -1,10 +1,10 @@
 "use server";
 
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { canManageDocumentsForTenant } from "@/platform/auth/authorization";
-import { message, rental } from "@/platform/db/schema";
+import { customer, message, rental } from "@/platform/db/schema";
 import { mediaContentType, mediaFilePath } from "@/platform/media/token";
 import { requireFleetHomeTenantId } from "@/modules/fleet/fleet-home";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
@@ -28,6 +28,21 @@ async function resolveCustomer(tenantId: string, entity: Entity) {
   return { storageTenantId, customerId };
 }
 
+/**
+ * Messages that belong to this customer: linked by id, or sent from the customer's phone.
+ * The WhatsApp observer import stores the sender's number but not customer_id, so the
+ * phone match (last 9 digits, as everywhere else in the CRM) is what finds real traffic.
+ */
+function fromCustomer(customerId: string) {
+  const digits = (value: unknown) => sql`right(regexp_replace(coalesce(${value}, ''), '\\D', '', 'g'), 9)`;
+  return or(
+    eq(message.customerId, customerId),
+    sql`exists (select 1 from ${customer} where ${customer.id} = ${customerId}
+      and length(regexp_replace(coalesce(${customer.phone}, ''), '\\D', '', 'g')) >= 9
+      and ${digits(customer.phone)} in (${digits(message.fromPn)}, ${digits(message.from)}))`,
+  );
+}
+
 function isDocumentMedia(mediaPath: string): boolean {
   return /^(wa|ig)\//.test(mediaPath) && !mediaPath.includes("..") && !mediaPath.includes("\0") &&
     DOCUMENT_EXTENSIONS.has(path.extname(mediaPath).slice(1).toLowerCase());
@@ -42,7 +57,7 @@ export async function getWhatsAppDocumentMessages(tenantId: string, entity: Enti
     mediaPath: message.mediaPath,
     createdAt: message.createdAt,
   }).from(message).where(and(
-    eq(message.customerId, customerId),
+    fromCustomer(customerId),
     eq(message.direction, "inbound"),
     isNotNull(message.mediaPath),
   )).orderBy(desc(message.createdAt)).limit(100));
@@ -61,7 +76,7 @@ export async function importWhatsAppDocument(
   const source = await withDrizzleTenant(storageTenantId, async (tx) => {
     const [row] = await tx.select({ mediaPath: message.mediaPath }).from(message).where(and(
       eq(message.id, messageId),
-      eq(message.customerId, customerId),
+      fromCustomer(customerId),
       eq(message.direction, "inbound"),
       isNotNull(message.mediaPath),
     )).limit(1);

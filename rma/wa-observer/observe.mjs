@@ -30,6 +30,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
+  downloadMediaMessage,
   makeCacheableSignalKeyStore,
   DisconnectReason,
 } from "@whiskeysockets/baileys";
@@ -52,6 +53,28 @@ const OBSERVED_FILE = path.join(DIR, `observed-${SLUG}.jsonl`);
 const FAILS_FILE = path.join(DIR, `connect-fails-${SLUG}.json`);
 const PAIR_REQUEST_FILE = path.join(DIR, `pair-request-${SLUG}.json`);
 const IDENTITY_FILE = path.join(DIR, `wa-identity-${SLUG}.jsonl`);
+// Customer photos and PDFs (IDs, licences, passports). The importer turns the absolute
+// path into the relative locator "wa/<line>/<file>" that the CRM resolves under WA_MEDIA_ROOT.
+const MEDIA_DIR = path.join(DIR, "media", SLUG);
+const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+const MEDIA_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+
+/** Save an inbound photo/PDF next to the observer; null when it is not a document-like file. */
+async function saveInboundMedia(msg) {
+  const m = msg.message ?? {};
+  const part = m.imageMessage ?? m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage ?? null;
+  if (!part) return null;
+  const ext = MEDIA_EXT[String(part.mimetype ?? "").split(";")[0].trim().toLowerCase()];
+  if (!ext || Number(part.fileLength ?? 0) > MEDIA_MAX_BYTES) return null;
+  const id = String(msg.key?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (!id) return null;
+  const buffer = await downloadMediaMessage(msg, "buffer", {});
+  if (!buffer?.length || buffer.length > MEDIA_MAX_BYTES) return null;
+  mkdirSync(MEDIA_DIR, { recursive: true, mode: 0o700 });
+  const file = path.join(MEDIA_DIR, `${id}.${ext}`);
+  writeFileSync(file, buffer, { mode: 0o600 });
+  return { media: file, mediaType: m.imageMessage ? "image" : "document" };
+}
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? "warn" });
 const log = (msg) => console.log(`[wa-${SLUG}] ${new Date().toISOString()} ${msg}`);
@@ -101,7 +124,7 @@ function extractText(msg) {
   return null;
 }
 
-function recordMessage(msg) {
+async function recordMessage(msg) {
   const key = msg.key ?? {};
   const jid = key.remoteJid ?? "";
   if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter")) return;
@@ -133,6 +156,13 @@ function recordMessage(msg) {
     pushName: msg.pushName ?? null,
     text,
   };
+  if (!fromMe) {
+    try {
+      Object.assign(row, (await saveInboundMedia(msg)) ?? {});
+    } catch (e) {
+      log(`media download failed: ${e?.message ?? e}`);
+    }
+  }
   appendFileSync(OBSERVED_FILE, JSON.stringify(row) + "\n");
 }
 
@@ -250,11 +280,7 @@ async function main() {
       // chats on first pairing. Live traffic only.
       if (type !== "notify") return;
       for (const msg of messages) {
-        try {
-          recordMessage(msg);
-        } catch (e) {
-          log(`recordMessage failed: ${e?.message ?? e}`);
-        }
+        recordMessage(msg).catch((e) => log(`recordMessage failed: ${e?.message ?? e}`));
       }
     });
   }
