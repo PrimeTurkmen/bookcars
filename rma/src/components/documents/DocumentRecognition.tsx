@@ -35,10 +35,29 @@ const VEHICLE_FIELDS: Array<{ key: keyof RecognitionData; label: string; type?: 
   { key: "registrationExpiry", label: "Registration expiry", type: "date" },
 ];
 
-export function DocumentRecognition({ tenantId, documentId, entityType, status, data, error, onUpdated }: {
+/**
+ * Each document type confirms only what it is the authority for. A licence never rewrites
+ * the name or birth date (its transliteration often differs from the Emirates ID or
+ * passport); those come from the identity document.
+ */
+const CUSTOMER_FIELDS_BY_CATEGORY: Record<string, Array<keyof RecognitionData>> = {
+  id: ["name", "dateOfBirth", "nationality", "address", "emiratesId", "emiratesIdIssue", "emiratesIdExpiry"],
+  passport: ["name", "dateOfBirth", "nationality", "passportNumber", "passportIssue", "passportExpiry"],
+  license: ["driverLicenseNumber", "driverLicenseIssue", "driverLicenseExpiry"],
+  international_license: ["driverLicenseNumber", "driverLicenseIssue", "driverLicenseExpiry"],
+};
+const CATEGORY_HINT: Record<string, string> = {
+  id: "Emirates ID: name, birth date, nationality and ID details.",
+  passport: "Passport: name, birth date, nationality and passport details.",
+  license: "Driving licence: licence number and dates only. The name is taken from the ID or passport.",
+  international_license: "International permit: licence number and dates only. The name is taken from the ID or passport.",
+};
+
+export function DocumentRecognition({ tenantId, documentId, entityType, category, status, data, error, onUpdated }: {
   tenantId: string;
   documentId: string;
   entityType: "customer" | "vehicle";
+  category?: string;
   status: string;
   data: RecognitionData | null;
   error: string | null;
@@ -47,7 +66,10 @@ export function DocumentRecognition({ tenantId, documentId, entityType, status, 
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const fields = entityType === "vehicle" ? VEHICLE_FIELDS : CUSTOMER_FIELDS;
+  const wanted = entityType === "customer" && category ? CUSTOMER_FIELDS_BY_CATEGORY[category] : undefined;
+  const fields = entityType === "vehicle"
+    ? VEHICLE_FIELDS
+    : wanted ? CUSTOMER_FIELDS.filter(({ key }) => wanted.includes(key)) : CUSTOMER_FIELDS;
 
   async function retry() {
     setBusy(true);
@@ -81,18 +103,18 @@ export function DocumentRecognition({ tenantId, documentId, entityType, status, 
   }
 
   return (
-    <div className="mt-2 border-t border-slate-200 pt-2">
+    <div className="mt-2 border-t border-line pt-2">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-medium text-slate-700">Recognition: {status.replaceAll("_", " ")}</span>
+        <span className="font-medium text-ink">Recognition: {status.replaceAll("_", " ")}</span>
         {["failed", "manual_required"].includes(status) && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={retry}>Try recognition again</Button>
         )}
       </div>
-      {(error || localError) && <p className="mt-1 text-xs text-rose-700">{localError ?? error}</p>}
-      {status === "processing" && <p className="mt-1 text-xs text-slate-500">Reading the document…</p>}
+      {(error || localError) && <p className="mt-1 text-xs text-danger">{localError ?? error}</p>}
+      {status === "processing" && <p className="mt-1 text-xs text-ink-3">Reading the document…</p>}
       {status === "review_required" && data && (
         <form onSubmit={apply} className="mt-3 space-y-3">
-          <p className="text-xs text-slate-600">Check every field against the document. Only completed fields are saved.</p>
+          <p className="text-xs text-ink-2">{(category && CATEGORY_HINT[category]) ?? ""} Check each field against the document. Only completed fields are saved.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {fields.map(({ key, label, type }) => (
               <div key={key}>

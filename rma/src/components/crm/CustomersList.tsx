@@ -231,7 +231,7 @@ export default function CustomersList({
                       "—"
                     )}
                   </TD>
-                  <TD className="max-w-xs truncate" title={c.notes ?? undefined}>{c.notes || "—"}</TD>
+                  <TD><div className="max-w-[26rem] truncate" title={c.notes ?? undefined}>{c.notes || "—"}</div></TD>
                   <TD>
                     <div className="flex items-center gap-1">
                     <button type="button" onClick={() => setEditCustomer(c)} className={cx(ICON_BTN, "text-ink-3 hover:bg-sunken hover:text-ink")} aria-label={`Edit ${c.name}`} title="Edit customer">
