@@ -84,7 +84,7 @@ function dubaiDateParts(value: Date | string | null | undefined) {
 
 function date(value: Date | string | null | undefined): string {
   const parts = dubaiDateParts(value);
-  return parts ? `${parts.year}.${parts.month}.${parts.day}` : "";
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : ""; // dashes, as on RMA's existing contracts
 }
 
 function time(value: Date | string | null | undefined): string {
@@ -111,22 +111,42 @@ function templatePath(): string {
   return resolved;
 }
 
-function fitText(page: PDFPage, raw: string, options: { x: number; baseline: number; width: number; size?: number; font: PDFFontLike }) {
+/**
+ * Draw one value CENTRED in its cell. `center` is the middle of the free column between
+ * the English and the Arabic label, `baseline` the label baseline of that row; both were
+ * measured from rma-contract-template.png (see the geometry constants below). Long values
+ * shrink to fit instead of running over the neighbouring label.
+ */
+function fitText(page: PDFPage, raw: string, options: { center: number; baseline: number; width: number; size?: number; font: PDFFontLike }) {
   const value = pdfSafe(raw); // Helvetica throws on Cyrillic/Arabic; never let one name break the contract
   if (!value) return;
-  const size = options.size ?? 7;
-  const maxWidth = options.width;
-  const width = options.font.widthOfTextAtSize(value, size);
-  const actualSize = width > maxWidth ? Math.max(5, size * maxWidth / width) : size;
+  const size = options.size ?? VALUE_SIZE;
+  const natural = options.font.widthOfTextAtSize(value, size);
+  const actualSize = natural > options.width ? Math.max(5, size * options.width / natural) : size;
+  const drawn = options.font.widthOfTextAtSize(value, actualSize);
   page.drawText(value, {
-    x: options.x,
+    x: options.center - drawn / 2,
     y: page.getHeight() - options.baseline,
     size: actualSize,
     font: options.font,
     color: rgb(0.08, 0.08, 0.08),
-    maxWidth,
   });
 }
+
+// ── Form geometry, in PDF points from the top-left of the 594.96 × 841.92 page ──────────
+// Measured from the template image on 2026-12-01. Each table row is 10 pt high; the
+// printed labels sit with their baseline 3.8 pt above the row's lower rule, and a value
+// must share that baseline — the old positions were 2.3 pt lower and left-aligned, which
+// put the text on the rules.
+const VALUE_SIZE = 8;
+const ROW_BASELINE_ABOVE_RULE = 3.8;
+/** Lower rule of each vehicle row: Make … Return Date. */
+const VEHICLE_RULES = [182.53, 192.52, 203.12, 213.11, 223.11, 232.91, 242.9, 252.9, 263.69, 273.69, 283.69, 293.68, 303.68];
+/** Lower rule of each lessee row: Name … Identity Card Expiry Date. */
+const LESSEE_RULES = [183.33, 193.12, 203.72, 213.71, 223.71, 233.71, 243.7, 253.7, 264.49, 274.49, 284.29, 294.28, 304.28, 314.87, 324.87];
+const VEHICLE_COLUMN = { center: 170, width: 104 }; // free gap 112 … 228
+const LESSEE_COLUMN = { center: 448, width: 110 }; // free gap 389 … 507
+const HEADER_BASELINE = 151.3; // rule at 154.1
 
 type PDFFontLike = Awaited<ReturnType<PDFDocument["embedFont"]>>;
 
@@ -136,44 +156,51 @@ export async function buildRentalContractPdf(data: RentalContractPdfData): Promi
   const background = await pdf.embedPng(await readFile(templatePath()));
   page.drawImage(background, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const value = (input: string | null | undefined, x: number, baseline: number, width = 115, size?: number) =>
-    fitText(page, input ?? "", { x, baseline, width, size, font });
+  const at = (input: string | null | undefined, center: number, baseline: number, width: number, size?: number) =>
+    fitText(page, input ?? "", { center, baseline, width, size, font });
+  const vehicle = (row: number, input: string | null | undefined) =>
+    at(input, VEHICLE_COLUMN.center, VEHICLE_RULES[row] - ROW_BASELINE_ABOVE_RULE, VEHICLE_COLUMN.width);
+  const lessee = (row: number, input: string | null | undefined) =>
+    at(input, LESSEE_COLUMN.center, LESSEE_RULES[row] - ROW_BASELINE_ABOVE_RULE, LESSEE_COLUMN.width);
+  const dateTime = (input: Date | string | null | undefined) => `${date(input)}   ${time(input)}`.trim();
 
-  value(date(data.startDate), 42, 154, 55);
-  value(time(data.startDate), 99, 154, 35);
-  value(dubaiDateParts(data.startDate)?.year, 568, 105, 27);
-  value(data.reference, 405, 152, 75);
-  value(data.vehicleMake, 120, 181);
-  value(data.vehicleModel, 120, 191);
-  value(data.vehicleColour, 120, 202);
-  value(data.vehiclePlate, 120, 213);
-  value(data.exitOdometer == null ? "" : String(Math.round(data.exitOdometer)), 120, 223);
-  value(data.dailyKmLimit ?? "", 120, 233);
-  value(data.extraKmFee ?? "3 /km", 120, 243);
-  value(data.exitFuelPercent == null ? "" : `${Math.round(data.exitFuelPercent)} %`, 120, 253);
+  // Header: "Date <date> <time>" on the left, order number on the right, year badge top right.
+  at(date(data.startDate), 64, HEADER_BASELINE, 62);
+  at(time(data.startDate), 136, HEADER_BASELINE, 60);
+  at(data.reference, 462, HEADER_BASELINE, 170);
+  at(dubaiDateParts(data.startDate)?.year, 581, 105, 27, 7);
+
   const monthly = Boolean(data.totalDays && data.totalDays >= 28 && data.totalDays <= 31);
-  value(monthly ? "monthly" : "daily", 120, 263);
   const rate = monthly ? data.rentalSubtotal : data.dailyRate;
-  value(rate == null ? "" : `${rate.toLocaleString("en-US")} AED / ${monthly ? "monthly" : "daily"}`, 112, 273, 122, 6.5);
-  value(`${date(data.startDate)}  ${time(data.startDate)}`.trim(), 120, 283);
-  value(`${date(data.returnDate)}  ${time(data.returnDate)}`.trim(), 120, 293);
-  value(`${date(data.actualReturnDate)}  ${time(data.actualReturnDate)}`.trim(), 120, 303);
+  vehicle(0, data.vehicleMake);
+  vehicle(1, data.vehicleModel);
+  vehicle(2, data.vehicleColour);
+  vehicle(3, data.vehiclePlate);
+  vehicle(4, data.exitOdometer == null ? "" : String(Math.round(data.exitOdometer)));
+  vehicle(5, data.dailyKmLimit ?? "");
+  vehicle(6, data.extraKmFee ?? "3 /km");
+  vehicle(7, data.exitFuelPercent == null ? "" : `${Math.round(data.exitFuelPercent)} %`);
+  vehicle(8, monthly ? "monthly" : "daily");
+  vehicle(9, rate == null ? "" : `${rate.toLocaleString("en-US")} AED / ${monthly ? "monthly" : "daily"}`);
+  vehicle(10, dateTime(data.startDate));
+  vehicle(11, dateTime(data.returnDate));
+  vehicle(12, dateTime(data.actualReturnDate));
 
-  value(data.customerName, 392, 181, 128);
-  value(data.customerNationality, 392, 192, 128);
-  value(date(data.customerDob), 392, 203, 128);
-  value(data.customerPhone, 392, 214, 128);
-  value(data.customerAddress ?? data.address, 392, 224, 128);
-  value(data.customerLicenseNumber, 392, 234, 128);
-  value("", 392, 245, 128);
-  value(date(data.customerLicenseIssue), 392, 254, 128);
-  value(date(data.customerLicenseExpiry), 392, 264, 128);
-  value(data.customerPassport, 392, 275, 128);
-  value(date(data.customerPassportIssue), 392, 285, 128);
-  value(date(data.customerPassportExpiry), 392, 295, 128);
-  value(emiratesId(data.customerEid), 392, 305, 128);
-  value(date(data.customerEidIssue), 392, 315, 128);
-  value(date(data.customerEidExpiry), 392, 325, 128);
+  lessee(0, data.customerName);
+  lessee(1, data.customerNationality);
+  lessee(2, date(data.customerDob));
+  lessee(3, data.customerPhone);
+  lessee(4, data.customerAddress ?? data.address);
+  lessee(5, data.customerLicenseNumber);
+  // row 6 "License Issued by" is not collected
+  lessee(7, date(data.customerLicenseIssue));
+  lessee(8, date(data.customerLicenseExpiry));
+  lessee(9, data.customerPassport);
+  lessee(10, date(data.customerPassportIssue));
+  lessee(11, date(data.customerPassportExpiry));
+  lessee(12, emiratesId(data.customerEid));
+  lessee(13, date(data.customerEidIssue));
+  lessee(14, date(data.customerEidExpiry));
 
   pdf.setTitle(`RMA Vehicle Rental Contract ${data.reference}`);
   pdf.setAuthor("RMA Car Rental LLC S.O.C");

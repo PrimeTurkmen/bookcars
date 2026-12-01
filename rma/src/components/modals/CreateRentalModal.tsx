@@ -59,6 +59,12 @@ export function CreateRentalModal({
   const [vehicleId, setVehicleId] = useState(initialVehicleId ?? "");
   const [startDate, setStartDate] = useState(initialStartDate ?? "");
   const [returnDate, setReturnDate] = useState(initialReturnDate ?? "");
+  // Handover time in Dubai. Without it a booking started at midnight UTC and the contract
+  // printed "04:00" as the departure time. Defaults to the next half hour.
+  const [handoverTime, setHandoverTime] = useState(() => {
+    const dubai = new Date(Date.now() + 4 * 3_600_000 + 29 * 60_000);
+    return `${String(dubai.getUTCHours()).padStart(2, "0")}:${dubai.getUTCMinutes() < 30 ? "00" : "30"}`;
+  });
   const [channel, setChannel] = useState<"b2c" | "b2b">("b2c");
   const [customerType, setCustomerType] = useState<CustomerType>("tourist");
   const [dailyRate, setDailyRate] = useState("");
@@ -136,8 +142,9 @@ export function CreateRentalModal({
         {
           customerId: String(fd.get("customerId")),
           vehicleId,
-          startDate: new Date(startDate),
-          returnDate: new Date(returnDate),
+          // Dubai has a fixed +04:00 offset; the same clock time applies to the return.
+          startDate: new Date(`${startDate}T${handoverTime || "12:00"}:00+04:00`),
+          returnDate: new Date(`${returnDate}T${handoverTime || "12:00"}:00+04:00`),
           channel,
           customerType,
           bookingBasis: String(fd.get("bookingBasis") || "booked"),
@@ -239,6 +246,12 @@ export function CreateRentalModal({
               value={returnDate}
               onChange={(e) => setReturnDate(e.target.value)}
             />
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <Label>Handover time *</Label>
+            <Input name="handoverTime" type="time" required className="w-full" value={handoverTime} onChange={(e) => setHandoverTime(e.target.value)} />
           </div>
           <div>
             <Label>Channel *</Label>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Input, Label } from "@/components/ui";
 import { Copy, MessageCircle } from "lucide-react";
-import { setContractStartReadings } from "@/modules/rental/handover-actions";
+import { discardUnsignedContract, setContractStartReadings } from "@/modules/rental/handover-actions";
 import { getContractSignatureStatus, requestContractSignature } from "@/modules/rental/signing-actions";
 
 type Step = "documents" | "readings" | "contract" | "signature" | "tars" | "done";
@@ -131,6 +131,7 @@ export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, cus
                 }
               }}>{busy ? "Creating…" : pending ? "Create a new link" : "Send for signature"}</Button>
               {pending && <Button variant="secondary" disabled={busy} onClick={() => window.location.reload()}>Check if signed</Button>}
+              <Button variant="ghost" disabled={busy || !canManage} onClick={() => run(() => discardUnsignedContract(tenantId, tenantSlug, rentalId))}>Recreate contract</Button>
             </div>
             {link && (
               <div className="flex flex-wrap items-center gap-2 rounded-field bg-sunken p-2">
