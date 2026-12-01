@@ -31,6 +31,7 @@ import { calculateMileageUsage } from "@/modules/rental/mileage";
 import { calculateReturnCharges } from "@/modules/rental/return-charges";
 import { ActualRenterPanel, type ActualRenterRow } from "@/components/rental/ActualRenterPanel";
 import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
+import { RentalNextStep } from "@/components/rental/RentalNextStep";
 import { rentalPricingDays } from "@/modules/rental/pricing";
 import {
   Play,
@@ -87,6 +88,7 @@ type Rental = {
   contractUrl?: string | null;
   tarsDocumentNumber?: string | null;
   tarsStatus?: string | null;
+  taqeeqSignedAt?: Date | null;
   tarsSubmissionStatus?: string;
   tarsSubmissionHash?: string | null;
   tarsSubmissionPayload?: unknown;
@@ -361,6 +363,23 @@ export function RentalDetail({
         </div>
       )}
 
+      {tenantSlug === "rma" && ["reserved", "active"].includes(r.status) && (r.tarsStatus == null) && (
+        <RentalNextStep
+          tenantId={tenantId}
+          tenantSlug={tenantSlug}
+          rentalId={r.id}
+          customerId={r.customerId}
+          customerPhone={customerPhone}
+          documentsReviewed={customerDocumentsReviewed}
+          startOdometer={r.startOdometer ?? null}
+          suggestedOdometer={liveVehicleOdometer ?? vehicleOdometer ?? null}
+          contractUrl={r.contractUrl ?? null}
+          signedAt={r.taqeeqSignedAt ?? null}
+          tarsDocumentNumber={r.tarsDocumentNumber ?? null}
+          canManage={canConfirm}
+        />
+      )}
+
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
@@ -554,7 +573,7 @@ export function RentalDetail({
             canGenerate={canConfirm}
           />
           {tenantSlug === "rma" && r.startDate && r.returnDate && (
-            <div className="mt-3">
+            <div id="tars" className="mt-3 scroll-mt-24">
               <TarsSection
                 tenantId={tenantId}
                 tenantSlug={tenantSlug}

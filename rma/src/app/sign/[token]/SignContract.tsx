@@ -94,9 +94,12 @@ export function SignContract({ token, customerName }: { token: string; customerN
       <div>
         <div className="mb-1 flex items-center justify-between text-sm">
           <span className="font-medium">Your contract</span>
-          <a href={`/api/sign/${token}/contract`} target="_blank" rel="noreferrer" className="font-medium text-blue-700 underline">Open full size</a>
+          <a href={`/api/sign/${token}/contract`} target="_blank" rel="noreferrer" className="font-medium text-blue-700 underline">Open PDF</a>
         </div>
-        <iframe src={`/api/sign/${token}/contract#toolbar=0&view=FitH`} title="Rental contract" className="h-[60vh] w-full rounded-xl border border-slate-200 bg-slate-50" />
+        {/* An image of the exact PDF: phones do not render a PDF inside a page. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- token-authorised, never cached */}
+        <a href={`/api/sign/${token}/contract`} target="_blank" rel="noreferrer"><img src={`/api/sign/${token}/contract?as=image`} alt="Your rental contract" className="w-full rounded-xl border border-slate-200 bg-white" /></a>
+        <p className="mt-1 text-xs text-slate-500">Tap the contract to open the PDF and zoom in.</p>
       </div>
       <div>
         <label htmlFor="signer-name" className="mb-1 block text-sm font-medium">Full name, as in your ID</label>

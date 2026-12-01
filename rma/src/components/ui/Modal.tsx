@@ -147,8 +147,14 @@ export function Modal({
             </ModalFooter>
           </div>
         )}
-        <fieldset ref={contentRef} disabled={busy} hidden={confirmDiscard} onChangeCapture={() => setDirty(true)} className="min-w-0 overflow-y-auto px-5 py-4">
-          {children}
+        {/* The scroll container is a plain div: `position: sticky` (the pinned action row)
+            does not work against a <fieldset> scrollport in Chrome, which left Confirm below
+            the fold on a 13-inch screen. The fieldset keeps only its job of disabling the
+            form while busy. */}
+        <fieldset ref={contentRef} disabled={busy} hidden={confirmDiscard} onChangeCapture={() => setDirty(true)} className={confirmDiscard ? undefined : "contents"}>
+          <div className="min-h-0 min-w-0 overflow-y-auto px-5 py-4">
+            {children}
+          </div>
         </fieldset>
       </div>
       </CloseContext.Provider>
@@ -173,7 +179,10 @@ export function ModalFooter({
   return (
     <div
       className={cx(
-        "mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-line-soft pt-4",
+        // Sticky: a form taller than the screen scrolls inside the dialog, and on a laptop the
+        // Confirm button was below the fold with no visible scrollbar. The action row stays
+        // pinned to the bottom of the dialog (the negative offsets cancel the body's padding).
+        "sticky -bottom-4 z-10 -mx-5 -mb-4 mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-line-soft bg-surface px-5 pb-4 pt-4",
         className
       )}
     >

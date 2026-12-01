@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: "RMA Car Rental — sign your contrac
 export const dynamic = "force-dynamic";
 
 const dubai = (value: Date) => new Date(value.getTime() + 4 * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+const dubaiDay = (value: Date) => { const [y, m, d] = new Date(value.getTime() + 4 * 3_600_000).toISOString().slice(0, 10).split("-"); return `${d}.${m}.${y}`; };
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -35,8 +36,8 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <div><dt className="text-slate-500">Renter</dt><dd className="font-medium">{view.customerName}</dd></div>
         <div><dt className="text-slate-500">Car</dt><dd className="font-medium">{view.car} · {view.plate}</dd></div>
-        <div><dt className="text-slate-500">From</dt><dd className="font-medium tabular-nums">{dubai(view.startDate)}</dd></div>
-        <div><dt className="text-slate-500">To</dt><dd className="font-medium tabular-nums">{dubai(view.returnDate)}</dd></div>
+        <div><dt className="text-slate-500">From</dt><dd className="font-medium tabular-nums">{dubaiDay(view.startDate)}</dd></div>
+        <div><dt className="text-slate-500">To</dt><dd className="font-medium tabular-nums">{dubaiDay(view.returnDate)}</dd></div>
         <div><dt className="text-slate-500">Total</dt><dd className="font-medium tabular-nums">{view.total.toLocaleString("en-US")} AED</dd></div>
         <div><dt className="text-slate-500">Deposit</dt><dd className="font-medium tabular-nums">{view.deposit.toLocaleString("en-US")} AED</dd></div>
       </dl>
