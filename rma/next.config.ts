@@ -6,6 +6,9 @@ import { withSentryConfig } from "@sentry/nextjs";
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  // Deploys build into a side directory and swap it in, so the running server never
+  // reads a half-written build (2026-12-01: pages failed for ~2 min on every deploy).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: ["pg", "pg-boss", "@anthropic-ai/sdk", "pdfkit"],
   allowedDevOrigins: ["192.168.2.120", "100.115.88.32"],
   turbopack: {
