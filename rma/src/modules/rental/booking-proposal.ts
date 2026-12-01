@@ -21,8 +21,11 @@ async function readChatWithDeepseek(lines: string[], today: string): Promise<Cha
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: process.env.CHAT_EXTRACTION_DEEPSEEK_MODEL?.trim() || "deepseek-flash",
-      max_tokens: 300,
+      max_tokens: 400,
       temperature: 0,
+      // With thinking on, deepseek-flash can spend the whole budget reasoning and answer
+      // with an empty message (this broke the panel on 2026-12-01).
+      thinking: { type: "disabled" },
       response_format: { type: "json_object" },
       messages: [
         {
@@ -75,7 +78,15 @@ export async function proposeBookingFromChat(home: string, customerId: string, n
   }
 
   const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10); // Dubai date
-  const facts = await readChatWithDeepseek(lines, today);
+  // The chat reading is a convenience: if it fails, the manager still gets the panel and
+  // picks the car and dates by hand instead of seeing an error.
+  let facts = empty;
+  let readError: string | null = null;
+  try {
+    facts = await readChatWithDeepseek(lines, today);
+  } catch (error) {
+    readError = `The chat could not be read automatically (${error instanceof Error ? error.message : "unknown error"}). Choose the car and dates yourself.`;
+  }
   const matched = matchVehicles(facts.car, data.fleet);
   const candidates = await withDrizzleTenant(home, async (tx) => {
     const out: BookingProposal["candidates"] = [];
@@ -94,7 +105,8 @@ export async function proposeBookingFromChat(home: string, customerId: string, n
     }
     return out.sort((a, b) => Number(b.available) - Number(a.available));
   });
-  const note = !facts.car ? "The customer did not name a car."
+  const note = readError ? readError
+    : !facts.car ? "The customer did not name a car."
     : matched.length === 0 ? `No car in the fleet matches "${facts.car}".`
     : !facts.startDate || !facts.endDate ? "Dates are incomplete, so availability was not checked."
     : candidates.every((c) => !c.available) ? "Every matching car is booked for these dates."
