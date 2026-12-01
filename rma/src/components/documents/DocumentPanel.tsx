@@ -193,6 +193,7 @@ export function DocumentPanel({ tenantId, entityType, entityId, entityLabel, onC
                   documentId={d.id}
                   entityType={entityType}
                   category={d.category}
+                  previewUrl={d.mimeType.startsWith("image/") ? `/api/files/${d.id}` : undefined}
                   status={d.recognitionStatus}
                   data={(d.recognizedData as (RecognizedCustomerData & RecognizedVehicleData) | null) ?? null}
                   error={d.recognitionError}

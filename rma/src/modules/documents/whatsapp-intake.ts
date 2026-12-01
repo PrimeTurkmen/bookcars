@@ -6,15 +6,10 @@ import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { auditEvent, customer, document, message } from "@/platform/db/schema";
 import { mediaContentType, mediaFilePath } from "@/platform/media/token";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
-import { deepseekVisionAvailable, extractFieldsWithDeepseek } from "./deepseek-vision";
+import { deepseekVisionAvailable, readIdentityDocument } from "./deepseek-vision";
 import { parseRecognizedCustomerData } from "./recognition";
 import { documentCategoryFromFields, intakeCustomerName, senderPhoneDigits } from "./whatsapp-intake-rules";
 
-const PROMPT = `Extract the renter's details from this Emirates ID, passport, UAE driving licence, or international driving permit. Return only fields clearly printed on the document. Use ISO YYYY-MM-DD dates. Never guess. If the photo is not one of these documents, return an empty object.`;
-const FIELDS = [
-  "name", "dateOfBirth", "nationality", "address", "emiratesId", "emiratesIdIssue", "emiratesIdExpiry",
-  "passportNumber", "passportIssue", "passportExpiry", "driverLicenseNumber", "driverLicenseIssue", "driverLicenseExpiry",
-];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 export interface WhatsAppIntakeResult {
@@ -76,7 +71,9 @@ export async function intakeWhatsAppDocuments(tenantId: string, opts: { commit: 
       }
       const bytes = await readFile(filePath);
       const mimeType = mediaContentType(mediaPath);
-      const recognized = parseRecognizedCustomerData(await extractFieldsWithDeepseek({ mimeType, base64: bytes.toString("base64"), prompt: PROMPT, fields: FIELDS }));
+      const read = await readIdentityDocument({ mimeType, bytes });
+      const recognized = parseRecognizedCustomerData(read.fields);
+      const verification = Object.fromEntries(Object.entries(read.checks).filter(([field]) => field in recognized));
       const category = documentCategoryFromFields(recognized);
       if (!category) {
         result.notDocuments++;
@@ -123,7 +120,7 @@ export async function intakeWhatsAppDocuments(tenantId: string, opts: { commit: 
           storageKey: key,
           publicUrl: "pending",
           recognitionStatus: "review_required",
-          recognizedData: recognized,
+          recognizedData: { ...recognized, _verification: verification },
           recognizedAt: new Date(),
         }).returning({ id: document.id });
         const doc = Array.isArray(docs) ? docs[0] : docs;

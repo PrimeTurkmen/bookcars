@@ -407,7 +407,7 @@ export function FleetView({
                   </button>
                 </div>
                 {cardHref && (
-                  <div className="flex items-center justify-end gap-2 border-t border-line-soft px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-line-soft px-3 py-2 [&>button]:px-2.5 [&>button]:text-xs">
                     {v.deletedAt ? (
                       <>
                         <span className="mr-auto text-[11px] text-ink-3">

@@ -196,7 +196,16 @@ export default function CustomersList({
       ) : (
         <Card className="overflow-hidden">
           <CardHeader title="Customer directory" count={total} />
-          <Table>
+          <Table fixed className="min-w-[760px]">
+            <colgroup>
+              <col className="w-[19%]" />
+              <col className="w-[14%]" />
+              <col className="w-[17%]" />
+              <col className="w-[8%]" />
+              <col className="w-[10%]" />
+              <col />
+              <col className="w-[132px]" />
+            </colgroup>
             <thead>
               <tr>
                 <TH>Name</TH>
@@ -205,22 +214,23 @@ export default function CustomersList({
                 <TH>Division</TH>
                 <TH>Source</TH>
                 <TH>Notes</TH>
-                <TH>Actions</TH>
+                <TH className="px-2 text-right">Actions</TH>
               </tr>
             </thead>
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id} className="transition-colors hover:bg-sunken/50">
-                  <TD className="min-w-40 font-medium text-ink">
+                  <TD className="font-medium text-ink">
                     <Link
                       href={recordHref(`/${tenantSlug}/customers/${c.id}`, returnTo)}
-                      className="hover:text-brand-700 hover:underline"
+                      className="block truncate hover:text-brand-700 hover:underline"
+                      title={c.name}
                     >
                       {c.name}
                     </Link>
                   </TD>
-                  <TD className="whitespace-nowrap tnum">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:text-brand-700 hover:underline">{c.phone}</a> : "—"}</TD>
-                  <TD>{c.email ? <a href={`mailto:${c.email}`} className="hover:text-brand-700 hover:underline">{c.email}</a> : "—"}</TD>
+                  <TD className="truncate tnum" title={c.phone ?? undefined}>{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:text-brand-700 hover:underline">{c.phone}</a> : "—"}</TD>
+                  <TD className="truncate" title={c.email ?? undefined}>{c.email ? <a href={`mailto:${c.email}`} className="hover:text-brand-700 hover:underline">{c.email}</a> : "—"}</TD>
                   <TD>
                     <Badge tone={c.division === "rent" ? "info" : "brand"}>{c.division}</Badge>
                   </TD>
@@ -231,9 +241,9 @@ export default function CustomersList({
                       "—"
                     )}
                   </TD>
-                  <TD><div className="max-w-[26rem] truncate" title={c.notes ?? undefined}>{c.notes || "—"}</div></TD>
-                  <TD>
-                    <div className="flex items-center gap-1">
+                  <TD className="truncate" title={c.notes ?? undefined}>{c.notes || "—"}</TD>
+                  <TD className="px-2">
+                    <div className="flex items-center justify-end gap-0.5">
                     <button type="button" onClick={() => setEditCustomer(c)} className={cx(ICON_BTN, "text-ink-3 hover:bg-sunken hover:text-ink")} aria-label={`Edit ${c.name}`} title="Edit customer">
                       <Pencil className="h-4 w-4" />
                     </button>

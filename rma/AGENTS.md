@@ -309,3 +309,18 @@ npm run dev          # starts on localhost:3000
 - **Identity photos file themselves (2026-12-01):** `rma-wa-document-intake.timer` runs `scripts/run-wa-document-intake.ts --commit` every minute. Each new inbound WhatsApp photo is read once with DeepSeek (`modules/documents/whatsapp-intake.ts`); an ID, licence or passport is attached to the sender's customer card — created when the phone is new, named from the document — with `recognition_status='review_required'`. Staff only confirm the recognised fields. Every message is marked in `message.source_meta.documentIntake` so nothing is read twice; photos that are not documents are marked `not_a_document`. Every inbound photo is therefore sent to DeepSeek.
 - Still NOT automatic: creating a rental from the chat, sending the contract to Taqeeq, uploading to TARS.
 - **Taqeeq:** the DocuSeal instance runs on the owner's machine `parrot` (`100.120.159.116:3000`, healthy), but the public `https://app.taqeeq.ae` returned Cloudflare 525 on 2026-12-01, so signing links do not open. There is no RMA account or RMA contract template in it yet, and no `DOCUSEAL_*` variables on the VDS.
+
+## Document reading must not be wrong (owner, 2026-12-01: "there is a big fine for mistakes")
+
+- A single reading of a phone screenshot misread `Muhammetmyrat` as `Muhammedmyrat` and licence `1960811` as `1980811`. Never ship a one-pass reading of an identity document.
+- `readIdentityDocument()` (`modules/documents/deepseek-vision.ts`) makes three readings at 2×, 3× and 2.5×+contrast enlargement with `thinking` disabled (with it on, `deepseek-flash` burns the token budget and returns an empty answer), then `reconcileIdentityReadings()` assigns each field a trust level stored in `recognized_data._verification`: `mrz` (machine-readable zone, check digit matched, every reading of the zone agrees), `consistent` (all readings identical), `uncertain` (any disagreement, a missed reading or a failed check digit).
+- The machine-readable zone (`modules/documents/mrz.ts`) is the authority for name, Emirates ID number, birth date and expiry. Names are stored in upper case as the zone prints them. The Emirates ID number is also Luhn-checked.
+- Invariant: a value may be wrong only if it is flagged `uncertain`. On the owner's two test photos: 60 of 60 field reads correct over 5 runs each, 0 wrong and unflagged. Two photos is not a benchmark; re-measure when changing the prompt, the model or the enlargement.
+- The review form shows the photo beside the fields, the trust badge per field, only the fields that document type is the authority for (a licence never rewrites the name), and requires the "compared character by character" tick before saving.
+
+## UI layout rules (owner, 2026-12-01)
+
+- Content must fit its card at desktop widths: shrink or truncate, never push a column or a button out of view while empty space exists.
+- Wide list tables use `<Table fixed>` with a `<colgroup>` of widths and `truncate` + `title` on cells. `max-w-*` on a `<td>` does nothing in an auto-layout table, and `truncate`/`whitespace-nowrap` there force the column to the longest value.
+- Button rows inside cards use `flex-wrap`; three buttons do not fit a narrow fleet card on one line.
+- Use theme tokens (`bg-surface`, `bg-sunken`, `border-line`, `text-ink*`), never fixed `slate-*`/`white`, or the element renders as a light box in the dark theme.

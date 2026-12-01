@@ -7,7 +7,7 @@ import { applyRecognizedCustomerData, recognizeCustomerDocument } from "@/module
 import { applyRecognizedVehicleData } from "@/modules/documents/vehicle-document-actions";
 import type { RecognizedCustomerData, RecognizedVehicleData } from "@/modules/documents/recognition";
 
-type RecognitionData = RecognizedCustomerData & RecognizedVehicleData;
+type RecognitionData = Omit<RecognizedCustomerData, "_verification"> & RecognizedVehicleData;
 const CUSTOMER_FIELDS: Array<{ key: keyof RecognitionData; label: string; type?: string }> = [
   { key: "name", label: "Full name" },
   { key: "phone", label: "Phone" },
@@ -53,11 +53,19 @@ const CATEGORY_HINT: Record<string, string> = {
   international_license: "International permit: licence number and dates only. The name is taken from the ID or passport.",
 };
 
-export function DocumentRecognition({ tenantId, documentId, entityType, category, status, data, error, onUpdated }: {
+const CHECK_BADGE: Record<string, { label: string; className: string; title: string }> = {
+  mrz: { label: "Machine zone ✓", className: "bg-success-soft text-success", title: "Taken from the machine-readable lines of the card; the check digit matched." },
+  consistent: { label: "Read twice, same", className: "bg-sunken text-ink-2", title: "Two separate readings of the photo gave the same value. Still compare it with the card." },
+  uncertain: { label: "Check letter by letter", className: "bg-danger-soft text-danger", title: "The readings disagreed or a check failed. Compare every character with the card before confirming." },
+};
+
+export function DocumentRecognition({ tenantId, documentId, entityType, category, previewUrl, status, data, error, onUpdated }: {
   tenantId: string;
   documentId: string;
   entityType: "customer" | "vehicle";
   category?: string;
+  /** Shown beside the fields so staff compare against the card, not from memory. */
+  previewUrl?: string;
   status: string;
   data: RecognitionData | null;
   error: string | null;
@@ -66,10 +74,12 @@ export function DocumentRecognition({ tenantId, documentId, entityType, category
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const checks: Record<string, string> = (data as { _verification?: Record<string, string> } | null)?._verification ?? {};
   const wanted = entityType === "customer" && category ? CUSTOMER_FIELDS_BY_CATEGORY[category] : undefined;
   const fields = entityType === "vehicle"
     ? VEHICLE_FIELDS
     : wanted ? CUSTOMER_FIELDS.filter(({ key }) => wanted.includes(key)) : CUSTOMER_FIELDS;
+  const uncertainCount = fields.filter(({ key }) => checks[key] === "uncertain").length;
 
   async function retry() {
     setBusy(true);
@@ -114,15 +124,36 @@ export function DocumentRecognition({ tenantId, documentId, entityType, category
       {status === "processing" && <p className="mt-1 text-xs text-ink-3">Reading the document…</p>}
       {status === "review_required" && data && (
         <form onSubmit={apply} className="mt-3 space-y-3">
+          {previewUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- private document streamed by the authenticated /api/files route
+            <a href={previewUrl} target="_blank" rel="noreferrer"><img src={previewUrl} alt="Document being reviewed" className="max-h-[28rem] w-auto max-w-full rounded-field border border-line" /></a>
+          )}
+          {entityType === "customer" && (
+            <p className="rounded-field bg-warn-soft px-3 py-2 text-xs text-warn">
+              These values go into the contract and TARS, where a wrong letter or digit is fined. Compare each one with the card above
+              {uncertainCount > 0 ? ` — ${uncertainCount} field${uncertainCount === 1 ? " is" : "s are"} marked for a letter-by-letter check.` : "."}
+            </p>
+          )}
           <p className="text-xs text-ink-2">{(category && CATEGORY_HINT[category]) ?? ""} Check each field against the document. Only completed fields are saved.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {fields.map(({ key, label, type }) => (
               <div key={key}>
-                <Label htmlFor={`${documentId}-${key}`}>{label}</Label>
-                <Input id={`${documentId}-${key}`} name={key} type={type ?? "text"} defaultValue={data[key] ?? ""} className="w-full" />
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor={`${documentId}-${key}`}>{label}</Label>
+                  {checks[key] && CHECK_BADGE[checks[key]] && (
+                    <span title={CHECK_BADGE[checks[key]].title} className={`mb-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${CHECK_BADGE[checks[key]].className}`}>{CHECK_BADGE[checks[key]].label}</span>
+                  )}
+                </div>
+                <Input id={`${documentId}-${key}`} name={key} type={type ?? "text"} defaultValue={String(data[key] ?? "")} className={checks[key] === "uncertain" ? "w-full border-danger" : "w-full"} />
               </div>
             ))}
           </div>
+          {entityType === "customer" && (
+            <label className="flex items-start gap-2 text-sm text-ink-2">
+              <input type="checkbox" required className="mt-1" />
+              <span>I compared every field with the card, character by character.</span>
+            </label>
+          )}
           <Button type="submit" size="sm" disabled={busy}>{busy ? "Saving…" : `Confirm & save to ${entityType}`}</Button>
         </form>
       )}
