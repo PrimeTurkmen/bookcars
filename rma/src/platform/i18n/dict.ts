@@ -63,6 +63,18 @@ export const DICT: Record<string, Entry> = {
 
   // ── Account (password page chrome) ────────────────────────────────────
   "account.back": { ru: "← Назад", en: "← Back" },
+  "account.title": { ru: "Мой аккаунт", en: "My account" },
+  "account.subtitle": { ru: "Имя, почта и телефон, под которыми вас видят в CRM", en: "The name, email and phone you are known by in the CRM" },
+  "account.name": { ru: "Имя", en: "Name" },
+  "account.email": { ru: "Email (логин)", en: "Email (sign-in)" },
+  "account.phone": { ru: "Телефон", en: "Phone" },
+  "account.currentPassword": { ru: "Текущий пароль (нужен для смены email)", en: "Current password (needed to change the email)" },
+  "account.save": { ru: "Сохранить", en: "Save changes" },
+  "account.saving": { ru: "Сохраняем…", en: "Saving…" },
+  "account.saved": { ru: "Сохранено.", en: "Saved." },
+  "account.emailNote": { ru: "С этим email вы входите в систему. После смены входите с новым.", en: "You sign in with this email. After changing it, sign in with the new one." },
+  "account.changePassword": { ru: "Сменить пароль", en: "Change password" },
+  "account.setPassword": { ru: "Задать пароль", en: "Set a password" },
 
   // ── Language switcher ─────────────────────────────────────────────────
   "lang.language": { ru: "Язык", en: "Language" },

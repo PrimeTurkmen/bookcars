@@ -366,7 +366,7 @@ export default function Sidebar({
           )}
           <div className="flex items-center gap-1">
             <Link
-              href="/account/password"
+              href="/account"
               onClick={() => setOpen(false)}
               className="flex min-h-11 flex-1 items-center gap-1.5 rounded-field px-2 py-2 text-xs font-medium text-ink-2 hover:bg-sunken hover:text-ink"
             >
