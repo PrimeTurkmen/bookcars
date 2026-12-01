@@ -5,6 +5,7 @@ const PUBLIC_PREFIXES = [
   "/login",
   "/api/auth",
   "/api/integrations", // inbound webhooks from third-party providers
+  "/sign", // customer contract-signing page; authorised by the unguessable token in the link
 ];
 
 // ⚠️  SCOPE OF THIS GATE — pages only. Verified live on the RMA box

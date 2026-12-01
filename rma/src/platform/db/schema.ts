@@ -1130,6 +1130,32 @@ export const rentalCharge = tenantTable(
   ],
 );
 
+/** In-CRM contract signing requests; only the hash of the link token is stored. */
+export const rentalSignature = tenantTable(
+  "rental_signature",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "cascade" }),
+    rentalId: uuid("rental_id").notNull().references(() => rental.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    status: text("status").notNull().default("pending"), // pending | signed | cancelled
+    unsignedContractUrl: text("unsigned_contract_url").notNull(),
+    signedContractUrl: text("signed_contract_url"),
+    signerName: text("signer_name"),
+    signaturePng: text("signature_png"),
+    signerIp: text("signer_ip"),
+    signerUserAgent: text("signer_user_agent"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t: TenantExtraColumns) => [
+    index("rental_signature_rental_idx").on(t.tenantId, t.rentalId, t.createdAt),
+    uniqueIndex("rental_signature_token_uniq").on(t.tokenHash),
+  ],
+);
+
 /** Who really had the car inside one rental/TARS contract. `endAt` null = until the rental ends. */
 export const rentalActualRenter = tenantTable(
   "rental_actual_renter",

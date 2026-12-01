@@ -12,7 +12,7 @@ export async function storeRentalContract(options: {
   bytes: Buffer;
   filename: string;
   actorId: string | null;
-  source: "generated" | "tars";
+  source: "generated" | "tars" | "signed";
   replaceExisting?: boolean;
 }): Promise<{ url: string; created: boolean }> {
   if (options.bytes.length === 0 || options.bytes.subarray(0, 5).toString() !== "%PDF-") {
@@ -54,10 +54,10 @@ export async function storeRentalContract(options: {
       await tx.insert(auditEvent).values({
         tenantId: options.tenantId,
         actorId: options.actorId,
-        action: options.source === "tars" ? options.replaceExisting ? "rental.tars.closed_contract_synced" : "rental.tars.contract_synced" : "rental.contract.generated",
+        action: options.source === "signed" ? "rental.contract.signed" : options.source === "tars" ? options.replaceExisting ? "rental.tars.closed_contract_synced" : "rental.tars.contract_synced" : "rental.contract.generated",
         entityType: "rental",
         entityId: options.rentalId,
-        intent: options.source === "tars"
+        intent: options.source === "signed" ? `Stored the customer-signed RMA contract PDF as document ${doc.id}` : options.source === "tars"
           ? `${options.replaceExisting ? "Downloaded the closed TARS contract PDF" : "Downloaded the existing TARS contract PDF"} as document ${doc.id}`
           : `Generated a new RMA contract PDF as document ${doc.id}`,
       });

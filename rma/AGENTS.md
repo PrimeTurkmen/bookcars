@@ -324,3 +324,10 @@ npm run dev          # starts on localhost:3000
 - Wide list tables use `<Table fixed>` with a `<colgroup>` of widths and `truncate` + `title` on cells. `max-w-*` on a `<td>` does nothing in an auto-layout table, and `truncate`/`whitespace-nowrap` there force the column to the longest value.
 - Button rows inside cards use `flex-wrap`; three buttons do not fit a narrow fleet card on one line.
 - Use theme tokens (`bg-surface`, `bg-sunken`, `border-line`, `text-ink*`), never fixed `slate-*`/`white`, or the element renders as a light box in the dark theme.
+
+## Contract signing lives inside the CRM (owner decision, 2026-12-01)
+
+- Taqeeq/DocuSeal is no longer part of the RMA flow. `0094_rental_signature.sql` + `modules/rental/signing.ts`: the manager presses **Send for signature** on the rental's contract card, which creates a one-time link `https://crm.rma.network/sign/<token>` (7 days; only the SHA-256 of the token is stored; a new link cancels the old one). The link is shown once with Copy and a `wa.me` button.
+- The public page `app/sign/[token]` shows the generated contract PDF, a name field, a finger signature pad and a consent tick. `POST /api/sign/[token]` claims the request atomically, then `signRentalContractPdf()` (`lib/pdf/sign-contract.ts`) draws the signature, the signer's name, the officer's name, the RMA stamp (`lib/pdf/assets/rma-stamp.png`) and a signing record (name, Dubai time, IP, reference) on the contract; the signed PDF replaces `rental.contract_url`, `rental.taqeeq_signed_at` is set (column name is historical) and `onboarding_stage` becomes `signed`.
+- `/sign` is in the middleware's public prefixes; the token is the only credential and every signing endpoint goes through `verifySigningToken()` and a per-IP rate limit.
+- `pdf-lib` rewrites a PDF's dates on `load()` unless `{ updateMetadata: false }` is passed.

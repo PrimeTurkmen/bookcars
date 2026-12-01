@@ -542,6 +542,9 @@ export function RentalDetail({
         <CardHeader title="Contract" icon={<FileText className="h-3.5 w-3.5" />} />
         <div className="p-4">
           <ContractSection
+            tenantId={tenantId}
+            customerPhone={customerPhone}
+            rentalStatus={r.status}
             rentalId={r.id}
             tenantSlug={tenantSlug}
             customerId={r.customerId}
