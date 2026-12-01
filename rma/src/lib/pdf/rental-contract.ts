@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
+import { pdfSafe } from "./pdf-text";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -110,7 +111,8 @@ function templatePath(): string {
   return resolved;
 }
 
-function fitText(page: PDFPage, value: string, options: { x: number; baseline: number; width: number; size?: number; font: PDFFontLike }) {
+function fitText(page: PDFPage, raw: string, options: { x: number; baseline: number; width: number; size?: number; font: PDFFontLike }) {
+  const value = pdfSafe(raw); // Helvetica throws on Cyrillic/Arabic; never let one name break the contract
   if (!value) return;
   const size = options.size ?? 7;
   const maxWidth = options.width;

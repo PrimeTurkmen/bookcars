@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { pdfSafe } from "./pdf-text";
 
 export interface ContractSignature {
   /** PNG of the customer's hand-drawn signature. */
@@ -41,14 +42,14 @@ export async function signRentalContractPdf(unsigned: Buffer, signature: Contrac
   const ink = rgb(0.08, 0.08, 0.08);
 
   // Lessee block (bottom right): "Name:" line, signature in the space under it.
-  page.drawText(signature.signerName.slice(0, 60), { x: 340, y: height - 775.5, size: 7, font, color: ink, maxWidth: 240 });
+  page.drawText(pdfSafe(signature.signerName).slice(0, 60), { x: 340, y: height - 775.5, size: 7, font, color: ink, maxWidth: 240 });
   const drawn = await pdf.embedPng(signature.signaturePng);
   const box = { width: 150, height: 34 };
   const scale = Math.min(box.width / drawn.width, box.height / drawn.height);
   page.drawImage(drawn, { x: 380, y: height - 812, width: drawn.width * scale, height: drawn.height * scale });
 
   // Office block (bottom left): officer name and the company stamp.
-  if (signature.officerName) page.drawText(signature.officerName.slice(0, 50), { x: 85, y: height - 775.5, size: 7, font, color: ink, maxWidth: 180 });
+  if (pdfSafe(signature.officerName)) page.drawText(pdfSafe(signature.officerName).slice(0, 50), { x: 85, y: height - 775.5, size: 7, font, color: ink, maxWidth: 180 });
   const stampFile = stampPath();
   if (stampFile) {
     const stamp = await pdf.embedPng(await readFile(stampFile));
@@ -57,7 +58,7 @@ export async function signRentalContractPdf(unsigned: Buffer, signature: Contrac
   }
 
   const record = `Signed electronically by ${signature.signerName} on ${dubaiStamp(signature.signedAt)}${signature.signerIp ? ` from ${signature.signerIp}` : ""} · RMA CRM ref ${signature.reference}`;
-  page.drawText(record.slice(0, 160), { x: 306, y: height - 834, size: 4.6, font, color: rgb(0.3, 0.3, 0.3), maxWidth: 280 });
+  page.drawText(pdfSafe(record).slice(0, 160), { x: 306, y: height - 834, size: 4.6, font, color: rgb(0.3, 0.3, 0.3), maxWidth: 280 });
 
   pdf.setModificationDate(signature.signedAt);
   pdf.setKeywords(["signed", signature.reference]);
