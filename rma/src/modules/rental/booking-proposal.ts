@@ -30,7 +30,7 @@ async function readChatWithDeepseek(lines: string[], today: string): Promise<Cha
       messages: [
         {
           role: "system",
-          content: `You read a WhatsApp chat between a car-rental company in Dubai and one customer. Today is ${today}. Return ONE JSON object with exactly these keys: car (the car the customer wants, as they wrote it, or null), startDate (YYYY-MM-DD or null), endDate (YYYY-MM-DD or null), days (rental length in days or null), dailyRateAed (the daily price AGREED in the chat or null), totalAed (the total price AGREED in the chat or null). Use the latest request if the customer changed their mind. A date without a year means the next such date on or after today. Never invent a value: use null when it was not said. A price only counts when staff stated it or the customer accepted it.`,
+          content: `You read a WhatsApp chat between a car-rental company in Dubai and one customer. Today is ${today}. Return ONE JSON object with exactly these keys: car (the car the customer wants, as they wrote it, or null), startDate (YYYY-MM-DD or null), endDate (YYYY-MM-DD or null), days (ONLY when the customer stated a length such as \"one week\" or \"3 days\": that length in days; otherwise null), dailyRateAed (the daily price AGREED in the chat or null), totalAed (the total price AGREED in the chat or null). Use the latest request if the customer changed their mind. A date without a year means the next such date on or after today. Never invent a value: use null when it was not said. A price only counts when staff stated it or the customer accepted it.`,
         },
         { role: "user", content: lines.join("\n").slice(-6000) },
       ],

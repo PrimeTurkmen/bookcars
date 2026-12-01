@@ -216,7 +216,8 @@ export function CreateRentalModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {/* Two per row: four columns squeeze the date inputs until the year is cut off on a 13-inch screen. */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <Label>Start date *</Label>
             <Input

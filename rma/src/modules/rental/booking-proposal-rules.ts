@@ -27,8 +27,9 @@ export function parseChatBookingFacts(value: unknown): ChatBookingFacts {
     dailyRateAed: amount(input.dailyRateAed, 100_000),
     totalAed: amount(input.totalAed, 5_000_000),
   };
-  // "one week starting Dec 1" gives a start and a length, not an end date.
-  if (facts.startDate && !facts.endDate && facts.days) {
+  // A stated length wins over a model-computed end date: "one week starting Dec 1" is
+  // 7 rental days, Dec 1 → Dec 8, even when the reader answers "Dec 7" for the end.
+  if (facts.startDate && facts.days) {
     facts.endDate = new Date(Date.parse(facts.startDate) + facts.days * 86_400_000).toISOString().slice(0, 10);
   }
   if (facts.startDate && facts.endDate) {

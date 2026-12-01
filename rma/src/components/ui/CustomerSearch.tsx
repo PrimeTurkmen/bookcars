@@ -75,7 +75,9 @@ export function CustomerSearch({
           placeholder={value && selectedLabel ? selectedLabel : placeholder}
           value={input}
           onChange={(e) => { setInput(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          // A dialog focuses its first field on open; with a customer already chosen that must
+          // not drop the list over the fields below. Typing still opens it.
+          onFocus={() => { if (!value) setOpen(true); }}
         />
         {value && (
           <button

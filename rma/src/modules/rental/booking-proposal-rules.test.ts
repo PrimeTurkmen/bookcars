@@ -12,6 +12,8 @@ describe("booking proposal from chat", () => {
   it("turns a start date and a length into an end date", () => {
     expect(parseChatBookingFacts({ car: "gls450", startDate: "2026-12-01", days: 7 })).toMatchObject({ startDate: "2026-12-01", endDate: "2026-12-08", days: 7 });
     expect(parseChatBookingFacts({ startDate: "2026-12-01", endDate: "2026-12-04" }).days).toBe(3);
+    // the reader answered an inclusive end date for "one week": the stated length wins
+    expect(parseChatBookingFacts({ startDate: "2026-12-01", endDate: "2026-12-07", days: 7 })).toMatchObject({ endDate: "2026-12-08", days: 7 });
   });
 
   it("drops malformed or impossible values instead of guessing", () => {
