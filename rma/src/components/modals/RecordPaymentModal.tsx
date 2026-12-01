@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { recordPayment } from "@/modules/rental/payment-actions";
+import { confirmPayment, recordPayment } from "@/modules/rental/payment-actions";
 import { Button, Input, Select, Label, Textarea } from "@/components/ui";
 import { Modal, ModalFooter, ModalError, ModalCancel } from "@/components/ui/Modal";
 import { PAYMENT_METHODS } from "@/modules/rental/payment-rules";
+
+const METHOD_LABEL: Record<string, string> = { cash: "Cash", card: "Card", bank_transfer: "Bank transfer", crypto: "Crypto", other: "Other" };
 
 export function RecordPaymentModal({
   tenantId,
@@ -25,6 +27,7 @@ export function RecordPaymentModal({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [received, setReceived] = useState(true);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,7 +40,7 @@ export function RecordPaymentModal({
       if (!amount || amount <= 0 || amount > maxAmount) {
         throw new Error(`Amount must be between 1 and ${maxAmount} AED`);
       }
-      await recordPayment(
+      const saved = await recordPayment(
         tenantId,
         {
           rentalId,
@@ -47,6 +50,15 @@ export function RecordPaymentModal({
         },
         tenantSlug
       );
+      // "Money received" posts the payment in the same step: the balance drops now. Left
+      // unticked (a transfer that has not landed yet) it stays pending for a later confirm.
+      if (fd.get("received") === "on") {
+        try {
+          await confirmPayment(tenantId, saved.id, tenantSlug);
+        } catch (confirmError) {
+          throw new Error(`The payment was saved as pending, but could not be posted: ${confirmError instanceof Error ? confirmError.message : "unknown error"}`);
+        }
+      }
       onRecorded?.();
       onClose();
     } catch (err) {
@@ -57,7 +69,7 @@ export function RecordPaymentModal({
   }
 
   return (
-    <Modal title="Record Payment" onClose={onClose} busy={submitting} protectChanges>
+    <Modal title="Payment" onClose={onClose} busy={submitting} protectChanges>
       {error && <ModalError>{error}</ModalError>}
 
       <div className="mb-4 rounded-field border border-line bg-sunken px-3 py-2 text-sm">
@@ -81,6 +93,7 @@ export function RecordPaymentModal({
               min={1}
               max={maxAmount}
               required
+              defaultValue={maxAmount > 0 ? maxAmount : undefined}
               className="w-full"
               placeholder="0"
             />
@@ -90,7 +103,7 @@ export function RecordPaymentModal({
             <Select name="method" required className="w-full">
               {PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {m.replace("_", " ")}
+                  {METHOD_LABEL[m] ?? m}
                 </option>
               ))}
             </Select>
@@ -102,10 +115,15 @@ export function RecordPaymentModal({
           <Textarea name="notes" rows={2} className="w-full" placeholder="Reference number, receipt info..." />
         </div>
 
+        <label className="flex items-start gap-2 rounded-field bg-sunken p-3 text-sm text-ink">
+          <input type="checkbox" name="received" checked={received} onChange={(e) => setReceived(e.target.checked)} className="mt-0.5" />
+          <span><span className="font-medium">The money is received.</span> <span className="text-ink-2">Post it now and reduce the balance. Untick only when you are still waiting for it (for example a transfer on its way).</span></span>
+        </label>
+
         <ModalFooter>
           <ModalCancel>Cancel</ModalCancel>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving..." : "Record Payment"}
+            {submitting ? "Saving..." : received ? "Payment received" : "Save as pending"}
           </Button>
         </ModalFooter>
       </form>

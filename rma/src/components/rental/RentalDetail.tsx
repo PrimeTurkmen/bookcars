@@ -290,7 +290,8 @@ export function RentalDetail({
     canConfirm && r.deposit > 0 && depositStatus === "held" && (r.status === "returned" || r.status === "completed");
   const showComplete = r.status === "returned";
   const showCancel = r.status === "reserved";
-  const showPaymentButton = (r.status === "active" || r.status === "returned") && r.balanceDue > 0;
+  // Payment is usually taken before handover, so a reserved rental can be paid too.
+  const showPaymentButton = ["reserved", "active", "returned"].includes(r.status) && r.balanceDue > 0;
   const mileage = calculateMileageUsage({
     startOdometer: r.startOdometer,
     finalOdometer: r.finalOdometer ?? (r.status === "active" ? vehicleOdometer : null),
@@ -378,6 +379,8 @@ export function RentalDetail({
           signedAt={r.taqeeqSignedAt ?? null}
           tarsDocumentNumber={r.tarsDocumentNumber ?? null}
           canManage={canConfirm}
+          balanceDue={r.balanceDue}
+          onPayment={() => setShowPayment(true)}
         />
       )}
 
@@ -400,7 +403,7 @@ export function RentalDetail({
         <div className="flex flex-wrap items-center gap-2">
           {showPaymentButton && (
             <Button size="sm" onClick={() => setShowPayment(true)} disabled={busy}>
-              <Banknote className="h-4 w-4" /> Record payment
+              <Banknote className="h-4 w-4" /> Payment received
             </Button>
           )}
           {showStart && (

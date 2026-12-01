@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Input, Label } from "@/components/ui";
-import { Copy, MessageCircle } from "lucide-react";
+import { Banknote, Copy, MessageCircle } from "lucide-react";
 import { discardUnsignedContract, setContractStartReadings } from "@/modules/rental/handover-actions";
 import { getContractSignatureStatus, requestContractSignature } from "@/modules/rental/signing-actions";
 
@@ -14,7 +14,7 @@ type Step = "documents" | "readings" | "contract" | "signature" | "tars" | "done
  * documents → handover readings → contract → customer signature → TARS.
  * Each step has a single primary button; finished steps turn green.
  */
-export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, customerPhone, documentsReviewed, startOdometer, suggestedOdometer, contractUrl, signedAt, tarsDocumentNumber, canManage }: {
+export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, customerPhone, documentsReviewed, startOdometer, suggestedOdometer, contractUrl, signedAt, tarsDocumentNumber, canManage, balanceDue, onPayment }: {
   tenantId: string;
   tenantSlug: string;
   rentalId: string;
@@ -27,6 +27,8 @@ export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, cus
   signedAt: Date | null;
   tarsDocumentNumber: string | null;
   canManage: boolean;
+  balanceDue: number;
+  onPayment: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +156,19 @@ export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, cus
 
         {step === "done" && <p className="text-sm text-ink-2">Registered in TARS as <span className="font-medium text-ink tnum">{tarsDocumentNumber}</span>. Nothing more to do before handover.</p>}
         {error && <p role="alert" className="mt-2 rounded-field bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      </div>
+
+      {/* Payment runs alongside the steps: it can be taken at any point before handover. */}
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line-soft pt-3">
+        {balanceDue > 0 ? (
+          <>
+            <Badge tone="warning">Payment · {balanceDue.toLocaleString("en-US")} AED due</Badge>
+            <Button size="sm" variant="secondary" disabled={!canManage} onClick={onPayment}><Banknote className="h-4 w-4" /> Payment received</Button>
+            <span className="text-xs text-ink-3">Cash, card, bank transfer or crypto.</span>
+          </>
+        ) : (
+          <Badge tone="success">Payment · paid in full ✓</Badge>
+        )}
       </div>
     </section>
   );
