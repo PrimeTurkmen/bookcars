@@ -51,6 +51,7 @@ const ALLOWLIST = new Map<string, string>([
   // Public fleet photos are static website assets; the filename allowlist and
   // public/ root prevent private-file access, exactly like Next public storage.
   ["site-cars/[filename]/route.ts", "sanitized public image assets only"],
+  ["site-cars/card/[filename]/route.ts", "framed copy of the same sanitized public image assets; rate-limited"],
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {

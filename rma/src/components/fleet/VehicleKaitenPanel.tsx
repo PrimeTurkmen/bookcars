@@ -1,3 +1,4 @@
+import { cardPhotoUrl } from "@/modules/fleet/website";
 import { Badge } from "@/components/ui";
 import { Images, FileText, CalendarClock, Building2 } from "lucide-react";
 import type { VehicleAvailabilitySummary } from "@/modules/fleet/finder-queries";
@@ -82,7 +83,7 @@ export function VehicleKaitenPanel({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={p.url}
+                    src={cardPhotoUrl(p) ?? p.url}
                     alt={p.name}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform hover:scale-105"

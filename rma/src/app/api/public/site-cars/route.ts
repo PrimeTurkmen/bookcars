@@ -1,7 +1,7 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "@/platform/db/client";
 import { tenant, vehicle } from "@/platform/db/schema";
-import { publicPhotoUrl, type WebsiteCarPhoto } from "@/modules/fleet/website";
+import { cardPhotoUrl, type WebsiteCarPhoto } from "@/modules/fleet/website";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { clientIp, rateLimit } from "@/platform/security/rate-limit";
 
@@ -42,7 +42,8 @@ export async function GET(req: Request) {
     weeklyRate: car.weeklyRate,
     monthlyRate: car.monthlyRate,
     category: car.category || "Premium",
-    photo: (car.photos ?? []).map((photo: WebsiteCarPhoto) => publicPhotoUrl(photo.url)).find(Boolean) ?? null,
+    // The card picture already carries the framing the manager set, so the site shows it as is.
+    photo: (car.photos ?? []).map((photo: WebsiteCarPhoto) => cardPhotoUrl(photo, "https://crm.rma.network")).find(Boolean) ?? null,
   }));
 
   return Response.json(

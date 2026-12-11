@@ -10,7 +10,7 @@ import { requireAuth } from "@/platform/auth/authorization";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { assertNotPreviewMode } from "@/platform/tenancy/guard";
 import { canManageFleetForTenant } from "./policies";
-import type { WebsiteCarPhoto } from "./website";
+import { normalizeFrame, type PhotoFrame, type WebsiteCarPhoto } from "./website";
 
 const PHOTO_TYPES: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -105,6 +105,62 @@ export async function addWebsitePhoto(tenantId: string, vehicleId: string, formD
     if (written) await unlink(path.join(process.cwd(), "public", "site-cars", filename)).catch(() => {});
     throw error;
   }
+  refreshWebsiteSettings();
+}
+
+/** Save how a photo sits in the website card (position and zoom). The file itself is never changed. */
+export async function setWebsitePhotoFrame(tenantId: string, vehicleId: string, photoUrl: string, input: PhotoFrame): Promise<void> {
+  await canManageFleetForTenant(tenantId);
+  await assertNotPreviewMode(tenantId);
+  const actorId = await requireAuth();
+  const frame = normalizeFrame(input);
+
+  await withDrizzleTenant(tenantId, async (tx) => {
+    const [current] = await tx.select({ photos: vehicle.photos }).from(vehicle).where(eq(vehicle.id, vehicleId)).for("update").limit(1);
+    if (!current) throw new Error("Vehicle not found");
+    const photos = (current.photos ?? []) as WebsiteCarPhoto[];
+    if (!photos.some((photo) => photo.url === photoUrl)) throw new Error("Photo not found");
+    await tx.update(vehicle).set({
+      photos: photos.map((photo) => photo.url === photoUrl ? { ...photo, frame } : photo),
+      updatedAt: new Date(),
+    }).where(eq(vehicle.id, vehicleId));
+    await tx.insert(auditEvent).values({
+      tenantId,
+      actorId,
+      action: "vehicle.website.photo.frame",
+      entityType: "vehicle",
+      entityId: vehicleId,
+      intent: `Framed public website photo: x ${frame.x}, y ${frame.y}, zoom ${frame.zoom}`,
+    });
+  });
+  refreshWebsiteSettings();
+}
+
+/** Make a photo the first one — the first photo is the one the website shows. */
+export async function setWebsiteMainPhoto(tenantId: string, vehicleId: string, photoUrl: string): Promise<void> {
+  await canManageFleetForTenant(tenantId);
+  await assertNotPreviewMode(tenantId);
+  const actorId = await requireAuth();
+
+  await withDrizzleTenant(tenantId, async (tx) => {
+    const [current] = await tx.select({ photos: vehicle.photos }).from(vehicle).where(eq(vehicle.id, vehicleId)).for("update").limit(1);
+    if (!current) throw new Error("Vehicle not found");
+    const photos = (current.photos ?? []) as WebsiteCarPhoto[];
+    const main = photos.find((photo) => photo.url === photoUrl);
+    if (!main) throw new Error("Photo not found");
+    await tx.update(vehicle).set({
+      photos: [main, ...photos.filter((photo) => photo.url !== photoUrl)],
+      updatedAt: new Date(),
+    }).where(eq(vehicle.id, vehicleId));
+    await tx.insert(auditEvent).values({
+      tenantId,
+      actorId,
+      action: "vehicle.website.photo.main",
+      entityType: "vehicle",
+      entityId: vehicleId,
+      intent: "Set the main public website photo",
+    });
+  });
   refreshWebsiteSettings();
 }
 

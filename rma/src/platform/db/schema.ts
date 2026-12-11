@@ -686,7 +686,7 @@ export const vehicle = tenantTable(
     kaitenNotes: text("kaiten_notes"), // verbatim card description (sales spec)
     // Card image files. Public files.kaiten.ru URLs (no auth needed to load),
     // so the UI links straight to them. [{ url, name }], newest board order.
-    photos: jsonb("photos").$type<{ url: string; name: string }[]>(),
+    photos: jsonb("photos").$type<{ url: string; name: string; frame?: { x: number; y: number; zoom: number } }[]>(),
     // The board column the card sits in (e.g. "Stock", "BOOKED", "Stock (lux)",
     // "For sale") — provenance for the derived status and the lux/for-sale flag.
     kaitenColumn: text("kaiten_column"),

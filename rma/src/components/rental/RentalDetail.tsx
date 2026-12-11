@@ -10,6 +10,7 @@ import {
   cx,
   type BadgeTone,
 } from "@/components/ui";
+import { cardPhotoUrl } from "@/modules/fleet/website";
 import { RecordPaymentModal } from "@/components/modals/RecordPaymentModal";
 import { ProcessReturnModal } from "@/components/modals/ProcessReturnModal";
 import { DocumentPanel } from "@/components/documents/DocumentPanel";
@@ -439,7 +440,7 @@ export function RentalDetail({
             {vehiclePhotos.map((photo) => (
               <a key={photo.url} href={photo.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-field border border-line bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.url} alt={photo.name || vehicleLabel} loading="lazy" className="aspect-4/3 w-full object-cover" />
+                <img src={cardPhotoUrl(photo) ?? photo.url} alt={photo.name || vehicleLabel} loading="lazy" className="aspect-4/3 w-full object-cover" />
               </a>
             ))}
           </div>
