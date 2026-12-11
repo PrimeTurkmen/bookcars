@@ -37,13 +37,19 @@ async function renderCard(source: Buffer, frame: ReturnType<typeof normalizeFram
     .extract({ left: cropLeft, top: cropTop, width: Math.max(1, cropWidth), height: Math.max(1, cropHeight) })
     .toBuffer();
 
-  // Where the photo does not reach (zoomed out), a soft blurred copy fills the card.
-  const backdrop = sharp(upright)
-    .resize(CARD_WIDTH, CARD_HEIGHT, { fit: "cover" })
-    .blur(30)
-    .modulate({ brightness: 0.75 });
-  return backdrop
-    .composite([{ input: photo, left: Math.max(0, offsetX), top: Math.max(0, offsetY) }])
+  const left = Math.max(0, offsetX);
+  const top = Math.max(0, offsetY);
+  const right = Math.max(0, CARD_WIDTH - left - cropWidth);
+  const bottom = Math.max(0, CARD_HEIGHT - top - cropHeight);
+  if (left + top + right + bottom === 0) return sharp(photo).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+
+  // Zoomed out: the photo does not reach the card edges. Continue its own edge pixels outwards
+  // and soften them, so the join is invisible. (A separate blurred copy left visible bands; a
+  // mirror repeated the car roof as a ghost when the car sits close to the photo edge.)
+  const extended = await sharp(photo).extend({ top, bottom, left, right, extendWith: "copy" }).toBuffer();
+  const soft = await sharp(extended).blur(20).toBuffer();
+  return sharp(soft)
+    .composite([{ input: photo, left, top }])
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
 }
@@ -58,7 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   const frame = normalizeFrame({ x: query.get("x") ?? undefined, y: query.get("y") ?? undefined, zoom: query.get("z") ?? undefined });
   const root = path.join(process.cwd(), "public", "site-cars");
   const cacheDir = path.join(root, ".cards");
-  const key = createHash("sha256").update(`${filename}|${frame.x}|${frame.y}|${frame.zoom}`).digest("hex").slice(0, 32);
+  const key = createHash("sha256").update(`v3|${filename}|${frame.x}|${frame.y}|${frame.zoom}`).digest("hex").slice(0, 32);
   const cached = path.join(cacheDir, `${key}.jpg`);
   const headers = {
     "Content-Type": "image/jpeg",
