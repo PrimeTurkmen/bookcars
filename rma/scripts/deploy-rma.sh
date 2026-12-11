@@ -8,9 +8,9 @@ cd "$(git rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 git archive --format=tar HEAD:rma | tar -xf - -C "$tmp"
 EX=(--exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=.next --exclude=.next-build
-    --exclude=.next-old --exclude=.tars-session.json --exclude=__pycache__ --exclude=.private-uploads/
-    --exclude=public/site-cars/ --exclude=next-env.d.ts --exclude=tsconfig.tsbuildinfo
-    --exclude=verification/ --exclude=.playwright-cli/ --exclude=tmp/)
+    --exclude=.next-old --exclude=.tars-session.json --exclude=__pycache__ --exclude=/.private-uploads/
+    --exclude=/public/site-cars/ --exclude=next-env.d.ts --exclude=tsconfig.tsbuildinfo
+    --exclude=/verification/ --exclude=.playwright-cli/ --exclude=/tmp/)
 rsync -ac --delete "${EX[@]}" "$tmp"/ rma-vps:/opt/rma-crm/platform/
 MIGRATE=0; [[ "${1:-}" == "--migrate" ]] && MIGRATE=1
 ssh -o BatchMode=yes -o ServerAliveInterval=30 rma-vps "MIGRATE=$MIGRATE bash -s" <<'REMOTE'
