@@ -53,6 +53,9 @@ export function frameWindow(width: number, height: number, frame: PhotoFrame) {
   return { left: (width - w) * frame.x / 100, top: (height - h) * frame.y / 100, width: w, height: h };
 }
 
+/** Bump when the card rendering changes: browsers keep card pictures for a year by address. */
+export const CARD_RENDER_VERSION = 3;
+
 const MANAGED = /^\/site-cars\/([a-zA-Z0-9][a-zA-Z0-9.-]*\.(?:jpg|png|webp))$/;
 
 /** The framed 4:3 card image for a managed photo; other URLs are returned unchanged. */
@@ -60,7 +63,7 @@ export function cardPhotoUrl(photo: WebsiteCarPhoto, origin = ""): string | null
   const managed = MANAGED.exec(photo.url);
   if (!managed) return publicPhotoUrl(photo.url);
   const frame = normalizeFrame(photo.frame);
-  return `${origin}/site-cars/card/${managed[1]}?x=${frame.x}&y=${frame.y}&z=${frame.zoom}`;
+  return `${origin}/site-cars/card/${managed[1]}?x=${frame.x}&y=${frame.y}&z=${frame.zoom}&v=${CARD_RENDER_VERSION}`;
 }
 
 export function publicPhotoUrl(url: string, origin = "https://crm.rma.network"): string | null {

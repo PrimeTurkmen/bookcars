@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { frameWindow, normalizeFrame } from "@/modules/fleet/website";
+import { CARD_RENDER_VERSION, frameWindow, normalizeFrame } from "@/modules/fleet/website";
 import { clientIp, rateLimit } from "@/platform/security/rate-limit";
 
 // The framed 4:3 card picture of a public website car photo. Public by design: it only ever
@@ -64,7 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   const frame = normalizeFrame({ x: query.get("x") ?? undefined, y: query.get("y") ?? undefined, zoom: query.get("z") ?? undefined });
   const root = path.join(process.cwd(), "public", "site-cars");
   const cacheDir = path.join(root, ".cards");
-  const key = createHash("sha256").update(`v3|${filename}|${frame.x}|${frame.y}|${frame.zoom}`).digest("hex").slice(0, 32);
+  const key = createHash("sha256").update(`v${CARD_RENDER_VERSION}|${filename}|${frame.x}|${frame.y}|${frame.zoom}`).digest("hex").slice(0, 32);
   const cached = path.join(cacheDir, `${key}.jpg`);
   const headers = {
     "Content-Type": "image/jpeg",

@@ -37,7 +37,7 @@ describe("website photo framing", () => {
 
   it("builds the framed card address only for managed uploads", () => {
     expect(cardPhotoUrl({ url: "/site-cars/car.jpg", name: "a", frame: { x: 40, y: 62.5, zoom: 0.8 } }, "https://crm.rma.network"))
-      .toBe("https://crm.rma.network/site-cars/card/car.jpg?x=40&y=62.5&z=0.8");
+      .toBe("https://crm.rma.network/site-cars/card/car.jpg?x=40&y=62.5&z=0.8&v=3");
     expect(cardPhotoUrl({ url: "https://cdn.example.com/car.jpg", name: "a" })).toBe("https://cdn.example.com/car.jpg");
     expect(cardPhotoUrl({ url: "/api/files/private", name: "a" })).toBeNull();
   });
