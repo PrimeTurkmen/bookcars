@@ -6,11 +6,12 @@ const CLI = process.env.TARS_AGENT_BROWSER_CLI ?? resolve(process.cwd(), "node_m
 const PROXY = process.env.TARS_BROWSER_PROXY?.trim();
 
 export function tarsBrowser(args: string[], input?: string): string {
-  const result = spawnSync(CLI, ["--session", SESSION, "--session-name", SESSION, ...(PROXY ? ["--proxy", PROXY] : []), ...args], {
+  const result = spawnSync(CLI, ["--session", SESSION, "--session-name", SESSION, ...args], {
     input,
     encoding: "utf8",
     timeout: 45_000,
     maxBuffer: 10 * 1024 * 1024,
+    env: PROXY ? { ...process.env, HTTP_PROXY: PROXY, HTTPS_PROXY: PROXY } : process.env,
   });
   if (result.status !== 0) {
     throw new Error((result.stderr || result.stdout || result.error?.message || "agent-browser failed").trim());
