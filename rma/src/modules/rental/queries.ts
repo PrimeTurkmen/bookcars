@@ -6,7 +6,6 @@ import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { eq, desc, sql, and, ne, lte, gte, or, inArray } from "drizzle-orm";
 import { canManageRentalsForTenant } from "./policies";
 import { requireFleetHomeTenantId } from "@/modules/fleet/fleet-home";
-import { rentalPricingDays } from "./pricing";
 import { getLiveVehicleOdometer } from "@/modules/fleet/telemetry";
 import type { WebsiteCarPhoto } from "@/modules/fleet/website";
 
@@ -266,7 +265,7 @@ export async function getRentalQuote(
     try {
       const q = await quoteRental(tx, home, vehicleId, days, channel);
       const deposit = q.deposit ?? 0;
-      const subtotal = q.dailyRate * rentalPricingDays(days);
+      const subtotal = q.subtotal;
       return {
         ok: true as const,
         quote: { dailyRate: q.dailyRate, days, subtotal, deposit, total: subtotal + deposit, channel },

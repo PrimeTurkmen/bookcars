@@ -10,6 +10,12 @@ export function rentalAdditionalPricingDays(currentTotalDays: number, nextTotalD
   return rentalPricingDays(nextTotalDays) - rentalPricingDays(currentTotalDays);
 }
 
+export function rentalPeriodSubtotal(totalDays: number, rates: { dailyRate: number; weeklyRate: number; monthlyRate: number }): number {
+  if (totalDays >= 28 && totalDays <= 31 && rates.monthlyRate > 0) return rates.monthlyRate;
+  if (totalDays >= 7 && totalDays % 7 === 0 && rates.weeklyRate > 0) return rates.weeklyRate * (totalDays / 7);
+  return rates.dailyRate * rentalPricingDays(totalDays);
+}
+
 export function defaultDeposit(customerType: CustomerType, tierDeposit?: number | null) {
   return customerType === "resident" || customerType === "owner" ? 0 : tierDeposit ?? 1500;
 }

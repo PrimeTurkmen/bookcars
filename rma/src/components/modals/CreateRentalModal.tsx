@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createRentalFromQuote } from "@/modules/rental/actions";
 import { getRentalQuote, type RentalQuoteResult } from "@/modules/rental/queries";
-import { BOOKING_BASIS, BOOKING_BASIS_LABEL } from "@/modules/rental/booking";
+import { BOOKING_BASIS, BOOKING_BASIS_LABEL, type BookingBasis } from "@/modules/rental/booking";
 import { defaultDeposit, type CustomerType } from "@/modules/rental/pricing";
 import { CustomerSearch } from "@/components/ui/CustomerSearch";
 import { CreateCustomerModal } from "@/components/modals/CreateCustomerModal";
@@ -30,6 +30,7 @@ export function CreateRentalModal({
   initialReturnDate,
   initialCustomerName,
   initialCustomerId,
+  initialBookingBasis = "booked",
   onClose,
   onCreated,
 }: {
@@ -47,6 +48,7 @@ export function CreateRentalModal({
   initialCustomerName?: string;
   /** Preselect an existing customer (launched from the customer card). */
   initialCustomerId?: string;
+  initialBookingBasis?: BookingBasis;
   onClose: () => void;
   onCreated?: (rentalId?: string) => void;
 }) {
@@ -67,6 +69,7 @@ export function CreateRentalModal({
   });
   const [channel, setChannel] = useState<"b2c" | "b2b">("b2c");
   const [customerType, setCustomerType] = useState<CustomerType>("tourist");
+  const [bookingBasis, setBookingBasis] = useState<BookingBasis>(initialBookingBasis);
   const [dailyRate, setDailyRate] = useState("");
   const [deposit, setDeposit] = useState("");
   // When launched pre-seeded (vehicle + dates from a deal), the mount effect
@@ -147,7 +150,7 @@ export function CreateRentalModal({
           returnDate: new Date(`${returnDate}T${handoverTime || "12:00"}:00+04:00`),
           channel,
           customerType,
-          bookingBasis: String(fd.get("bookingBasis") || "booked"),
+          bookingBasis,
           dealId,
           leadId,
           notes: String(fd.get("notes") || ""),
@@ -173,7 +176,9 @@ export function CreateRentalModal({
   const quoteDays = quote.status === "ok"
     ? quote.quote.days
     : Math.max(1, Math.ceil((new Date(returnDate).getTime() - new Date(startDate).getTime()) / 86_400_000) || 1);
-  const rentalSubtotal = Number(dailyRate || 0) * quoteDays;
+  const rentalSubtotal = quote.status === "ok" && dailyRate === String(quote.quote.dailyRate)
+    ? quote.quote.subtotal
+    : Number(dailyRate || 0) * quoteDays;
   const confirmTotal = rentalSubtotal + Number(deposit || 0);
   const ownerUse = customerType === "owner";
   const canSubmit =
@@ -320,7 +325,7 @@ export function CreateRentalModal({
 
         <div>
           <Label>Booking option *</Label>
-          <Select name="bookingBasis" defaultValue="booked" required className="w-full">
+          <Select name="bookingBasis" value={bookingBasis} onChange={(e) => setBookingBasis(e.target.value as BookingBasis)} required className="w-full">
             {BOOKING_BASIS.map((b) => (
               <option key={b} value={b}>
                 {BOOKING_BASIS_LABEL[b]}

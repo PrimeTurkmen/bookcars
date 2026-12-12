@@ -33,7 +33,6 @@ import { calculateReturnCharges } from "@/modules/rental/return-charges";
 import { ActualRenterPanel, type ActualRenterRow } from "@/components/rental/ActualRenterPanel";
 import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 import { RentalNextStep } from "@/components/rental/RentalNextStep";
-import { rentalPricingDays } from "@/modules/rental/pricing";
 import {
   Play,
   RotateCcw,
@@ -58,6 +57,7 @@ type Rental = {
   returnDate: Date | null;
   actualReturnDate: Date | null;
   dailyRate: number;
+  rentalSubtotal: number;
   totalDays: number;
   deposit: number;
   total: number;
@@ -475,7 +475,7 @@ export function RentalDetail({
         <Card>
           <CardHeader title="Financials" icon={<Wallet className="h-3.5 w-3.5" />} />
           <dl className="space-y-3 p-4 text-sm">
-            <Row label="Rent subtotal" value={formatCurrency(r.dailyRate * rentalPricingDays(r.totalDays))} />
+            <Row label="Rent subtotal" value={formatCurrency(r.rentalSubtotal)} />
             <Row label="Deposit" value={formatCurrency(r.deposit)} />
             <Row label="Total incl. deposit" value={formatCurrency(r.total)} />
             <Row

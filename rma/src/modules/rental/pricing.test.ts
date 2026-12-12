@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rentalAdditionalPricingDays, rentalPricingDays, resolveRentalPricing } from "./pricing";
+import { rentalAdditionalPricingDays, rentalPeriodSubtotal, rentalPricingDays, resolveRentalPricing } from "./pricing";
 
 describe("rental pricing", () => {
   it("uses the matching tier by default", () => {
@@ -56,5 +56,11 @@ describe("rental pricing", () => {
     expect(rentalAdditionalPricingDays(28, 32)).toBe(2);
     expect(rentalAdditionalPricingDays(30, 31)).toBe(0);
     expect(rentalAdditionalPricingDays(30, 32)).toBe(2);
+  });
+
+  it("uses the sheet's weekly and monthly totals without rebuilding them from the daily rate", () => {
+    const rates = { dailyRate: 300, weeklyRate: 1700, monthlyRate: 5500 };
+    expect([3, 7, 14, 21, 28, 31, 32].map((days) => rentalPeriodSubtotal(days, rates)))
+      .toEqual([900, 1700, 3400, 5100, 5500, 5500, 9600]);
   });
 });

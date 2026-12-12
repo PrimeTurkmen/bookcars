@@ -595,6 +595,7 @@ export async function moveRentalDates(
         vehicleId: rental.vehicleId,
         status: rental.status,
         dailyRate: rental.dailyRate,
+        channel: rental.channel,
         deposit: rental.deposit,
         startDate: rental.startDate,
         returnDate: rental.returnDate,
@@ -654,14 +655,16 @@ export async function moveRentalDates(
     if (clashLegacy.length > 0) return { ok: false, error: "Overlaps an imported (sheet) booking" };
 
     const totalDays = Math.max(1, Math.round((returnDate.getTime() - start.getTime()) / 86_400_000));
-    const total = r.dailyRate * rentalPricingDays(totalDays) + (r.deposit ?? 0);
+    const quoted = await quoteRental(tx, home, r.vehicleId, totalDays, r.channel === "b2b" ? "b2b" : "b2c").catch(() => null);
+    const rentalSubtotal = quoted && quoted.dailyRate === r.dailyRate ? quoted.subtotal : r.dailyRate * rentalPricingDays(totalDays);
+    const total = rentalSubtotal + (r.deposit ?? 0);
     // Keep the amount already paid fixed and re-derive the debt — before this,
     // a drag changed `total` but left `balanceDue` stale.
     const alreadyPaid = r.total - r.balanceDue;
     const balanceDue = total - alreadyPaid;
     await tx
       .update(rental)
-      .set({ startDate: start, returnDate, totalDays, total, balanceDue, updatedAt: new Date() })
+      .set({ startDate: start, returnDate, totalDays, rentalSubtotal, total, balanceDue, updatedAt: new Date() })
       .where(eq(rental.id, rentalId));
 
     const oldStartYmd = r.startDate.toISOString().slice(0, 10);
@@ -832,7 +835,7 @@ async function createRentalFromQuoteImpl(
       manualDailyRate: data.manualDailyRate,
       manualDeposit: data.manualDeposit,
     });
-    const subtotal = dailyRate * rentalPricingDays(totalDays);
+    const subtotal = pricedFromTier && tier ? tier.subtotal : dailyRate * rentalPricingDays(totalDays);
     const total = subtotal + deposit;
 
     // 3) Deal → rental link: validate the deal and inherit its lead linkage.
@@ -868,6 +871,7 @@ async function createRentalFromQuoteImpl(
         startDate: data.startDate,
         returnDate: data.returnDate,
         dailyRate,
+        rentalSubtotal: subtotal,
         totalDays,
         deposit,
         total,
@@ -896,8 +900,8 @@ async function createRentalFromQuoteImpl(
       // Mention the deal only when it was actually linked (sales/home path) —
       // on the rent path the column stays NULL and the audit must not claim it.
       intent: pricedFromTier
-        ? `Created rental from live quote: ${dailyRate} AED × ${rentalPricingDays(totalDays)}d priced (actual ${totalDays}d, ${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`
-        : `Created rental with CUSTOM rate: ${dailyRate} AED × ${rentalPricingDays(totalDays)}d priced (actual ${totalDays}d, ${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`,
+        ? `Created rental from live quote: ${subtotal} AED for ${totalDays}d (${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`
+        : `Created rental with CUSTOM rate: ${subtotal} AED for ${totalDays}d (${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`,
     });
 
     if (tenantSlug) {

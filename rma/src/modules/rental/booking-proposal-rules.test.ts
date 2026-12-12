@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchVehicles, parseChatBookingFacts } from "./booking-proposal-rules";
+import { availabilityForFleet, matchVehicles, parseChatBookingFacts, rentalEligibility } from "./booking-proposal-rules";
 
 const fleet = [
   { id: "1", make: "MERCEDES", model: "GLS450" },
@@ -30,5 +30,34 @@ describe("booking proposal from chat", () => {
     expect(matchVehicles("bmw x5", fleet).map((v) => v.id)).toEqual(["3", "4"]);
     expect(matchVehicles("ferrari", fleet)).toEqual([]);
     expect(matchVehicles(null, fleet)).toEqual([]);
+  });
+
+  it("recognises a returning client and validates documents through the return date", () => {
+    const valid = {
+      documentsReviewed: true,
+      returningClient: true,
+      drivingLicenseExpiry: "2027-01-01",
+      emiratesId: "784199012345671",
+      emiratesIdExpiry: "2026-12-31",
+      passportNumber: null,
+      passportExpiry: null,
+    };
+    expect(rentalEligibility({ ...valid, requiredUntil: "2026-12-19" })).toEqual({ returningClient: true, canRent: true, reasons: [] });
+    expect(rentalEligibility({ ...valid, requiredUntil: "2027-01-02" }).reasons).toContain("Driving licence expires before the rental ends (2027-01-01).");
+    expect(rentalEligibility({ ...valid, requiredUntil: "2027-01-01", documentsReviewed: false }).canRent).toBe(false);
+    expect(rentalEligibility({ ...valid, requiredUntil: "2027-01-01", emiratesIdExpiry: "2026-01-01" }).canRent).toBe(false);
+  });
+
+  it("checks every fleet car, not only the model named in the chat", () => {
+    const result = availabilityForFleet([
+      { id: "x5", make: "BMW", model: "X5", plate: "A 1", status: "available" },
+      { id: "cla", make: "MERCEDES", model: "CLA", plate: "B 2", status: "available" },
+      { id: "out", make: "AUDI", model: "A6", plate: "C 3", status: "on_rent" },
+    ], [{ vehicleId: "x5", busyUntil: "2026-12-08" }]);
+    expect(result).toMatchObject([
+      { id: "x5", available: false, busyUntil: "2026-12-08" },
+      { id: "cla", available: true, busyUntil: null },
+      { id: "out", available: false, busyUntil: null },
+    ]);
   });
 });

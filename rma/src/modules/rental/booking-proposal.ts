@@ -1,14 +1,17 @@
 import "server-only";
-import { and, desc, eq, gte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { customer, message, rental, vehicle } from "@/platform/db/schema";
+import { booking } from "@/platform/db/rental-extras";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
-import { matchVehicles, parseChatBookingFacts, type ChatBookingFacts } from "./booking-proposal-rules";
+import { availabilityForFleet, matchVehicles, parseChatBookingFacts, rentalEligibility, type BookingAvailability, type ChatBookingFacts } from "./booking-proposal-rules";
 
 export interface BookingProposal {
   facts: ChatBookingFacts;
   messagesRead: number;
   lastMessageAt: Date | null;
-  candidates: Array<{ id: string; label: string; plate: string; available: boolean; busyUntil: string | null }>;
+  candidates: BookingAvailability[];
+  availability: BookingAvailability[];
+  eligibility: ReturnType<typeof rentalEligibility>;
   note: string | null;
 }
 
@@ -51,7 +54,15 @@ async function readChatWithDeepseek(lines: string[], today: string): Promise<Cha
  */
 export async function proposeBookingFromChat(home: string, customerId: string, now = new Date()): Promise<BookingProposal> {
   const data = await withDrizzleTenant(home, async (tx) => {
-    const [person] = await tx.select({ phone: customer.phone }).from(customer).where(eq(customer.id, customerId)).limit(1);
+    const [person] = await tx.select({
+      phone: customer.phone,
+      documentsReviewedAt: customer.documentsReviewedAt,
+      driverLicenseExpiry: customer.driverLicenseExpiry,
+      emiratesId: customer.emiratesId,
+      emiratesIdExpiry: customer.emiratesIdExpiry,
+      passportNumber: customer.passportNumber,
+      passportExpiry: customer.passportExpiry,
+    }).from(customer).where(eq(customer.id, customerId)).limit(1);
     if (!person) throw new Error("Customer not found");
     const tail = (person.phone ?? "").replace(/\D/g, "").slice(-9);
     const digits = (value: unknown) => sql`right(regexp_replace(coalesce(${value}, ''), '\\D', '', 'g'), 9)`;
@@ -64,20 +75,31 @@ export async function proposeBookingFromChat(home: string, customerId: string, n
           and(eq(message.direction, "outbound"), sql`${digits(message.to)} = ${tail}`),
         ),
       )).orderBy(desc(message.createdAt)).limit(40);
-    const fleet = await tx.select({ id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate })
+    const fleet = await tx.select({ id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate, status: vehicle.status })
       .from(vehicle).where(and(eq(vehicle.division, "rent"), ne(vehicle.status, "sold"))).orderBy(vehicle.make, vehicle.model);
-    return { chat: chat.reverse(), fleet };
+    const [previousRental] = await tx.select({ id: rental.id }).from(rental)
+      .where(and(eq(rental.customerId, customerId), ne(rental.status, "cancelled"))).limit(1);
+    return { chat: chat.reverse(), fleet, person, returningClient: Boolean(previousRental) };
   });
 
   const lines = data.chat
     .filter((row) => row.body && !/^\[(image|video|voice|voice\/audio|document|sticker|location|contact)\]$/.test(row.body.trim()))
     .map((row) => `${row.direction === "inbound" ? "Customer" : "Staff"} (${row.createdAt.toISOString().slice(0, 10)}): ${row.body}`);
   const empty: ChatBookingFacts = { car: null, startDate: null, endDate: null, days: null, dailyRateAed: null, totalAed: null };
+  const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10); // Dubai date
+  const eligibilityInput = {
+    documentsReviewed: Boolean(data.person.documentsReviewedAt),
+    returningClient: data.returningClient,
+    drivingLicenseExpiry: data.person.driverLicenseExpiry,
+    emiratesId: data.person.emiratesId,
+    emiratesIdExpiry: data.person.emiratesIdExpiry,
+    passportNumber: data.person.passportNumber,
+    passportExpiry: data.person.passportExpiry,
+  };
   if (lines.length === 0) {
-    return { facts: empty, messagesRead: 0, lastMessageAt: null, candidates: [], note: "No WhatsApp messages from this customer's phone in the last 21 days." };
+    return { facts: empty, messagesRead: 0, lastMessageAt: null, candidates: [], availability: availabilityForFleet(data.fleet, []), eligibility: rentalEligibility({ ...eligibilityInput, requiredUntil: today }), note: "No WhatsApp messages from this customer's phone in the last 21 days." };
   }
 
-  const today = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10); // Dubai date
   // The chat reading is a convenience: if it fails, the manager still gets the panel and
   // picks the car and dates by hand instead of seeing an error.
   let facts = empty;
@@ -88,22 +110,31 @@ export async function proposeBookingFromChat(home: string, customerId: string, n
     readError = `The chat could not be read automatically (${error instanceof Error ? error.message : "unknown error"}). Choose the car and dates yourself.`;
   }
   const matched = matchVehicles(facts.car, data.fleet);
-  const candidates = await withDrizzleTenant(home, async (tx) => {
-    const out: BookingProposal["candidates"] = [];
-    for (const car of matched.slice(0, 8)) {
-      let busyUntil: string | null = null;
-      if (facts.startDate && facts.endDate) {
-        const [clash] = await tx.select({ returnDate: rental.returnDate, extensionStatus: rental.extensionStatus }).from(rental).where(and(
-          eq(rental.vehicleId, car.id),
-          sql`${rental.status} in ('reserved', 'active')`,
-          sql`${rental.startDate} < ${`${facts.endDate}T23:59:59Z`}::timestamptz`,
-          sql`(${rental.extensionStatus} = 'long_term' or ${rental.returnDate} > ${`${facts.startDate}T00:00:00Z`}::timestamptz)`,
-        )).limit(1);
-        if (clash) busyUntil = clash.extensionStatus === "long_term" ? "long-term" : clash.returnDate.toISOString().slice(0, 10);
-      }
-      out.push({ id: car.id, label: `${car.make} ${car.model}`, plate: car.plate, available: busyUntil === null, busyUntil });
-    }
-    return out.sort((a, b) => Number(b.available) - Number(a.available));
+  const availability = await withDrizzleTenant(home, async (tx) => {
+    if (!facts.startDate || !facts.endDate) return availabilityForFleet(data.fleet, []);
+    const start = new Date(`${facts.startDate}T00:00:00Z`);
+    const end = new Date(`${facts.endDate}T23:59:59Z`);
+    const [rentals, imported] = await Promise.all([
+      tx.select({ vehicleId: rental.vehicleId, returnDate: rental.returnDate, extensionStatus: rental.extensionStatus }).from(rental).where(and(
+        inArray(rental.status, ["reserved", "active"]),
+        lte(rental.startDate, end),
+        or(gte(rental.returnDate, start), and(eq(rental.status, "active"), eq(rental.extensionStatus, "long_term"))),
+      )),
+      tx.select({ vehicleId: booking.vehicleId, dateTo: booking.dateTo }).from(booking).where(and(
+        inArray(booking.status, ["booked", "active"]),
+        lte(booking.dateFrom, facts.endDate!),
+        gte(booking.dateTo, facts.startDate!),
+      )),
+    ]);
+    return availabilityForFleet(data.fleet, [
+      ...rentals.map((row) => ({ vehicleId: row.vehicleId, busyUntil: row.extensionStatus === "long_term" ? "long-term" : row.returnDate.toISOString().slice(0, 10) })),
+      ...imported.map((row) => ({ vehicleId: row.vehicleId, busyUntil: row.dateTo })),
+    ]);
+  });
+  const byId = new Map(availability.map((car) => [car.id, car]));
+  const candidates = matched.flatMap((car) => {
+    const match = byId.get(car.id);
+    return match ? [match] : [];
   });
   const note = readError ? readError
     : !facts.car ? "The customer did not name a car."
@@ -111,5 +142,5 @@ export async function proposeBookingFromChat(home: string, customerId: string, n
     : !facts.startDate || !facts.endDate ? "Dates are incomplete, so availability was not checked."
     : candidates.every((c) => !c.available) ? "Every matching car is booked for these dates."
     : null;
-  return { facts, messagesRead: lines.length, lastMessageAt: data.chat[data.chat.length - 1]?.createdAt ?? null, candidates, note };
+  return { facts, messagesRead: lines.length, lastMessageAt: data.chat[data.chat.length - 1]?.createdAt ?? null, candidates, availability, eligibility: rentalEligibility({ ...eligibilityInput, requiredUntil: facts.endDate ?? today }), note };
 }

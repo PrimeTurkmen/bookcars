@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Input, Label } from "@/components/ui";
-import { CheckCircle2, Download, Send, UploadCloud } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, FileText, Send, UploadCloud } from "lucide-react";
 import { confirmTarsUpload } from "@/modules/rental/actions";
 import { reviewTarsSubmission, submitTarsApplication } from "@/modules/rental/tars-actions";
-import { parseTarsHandoff, TARS_HANDOFF_VERSION } from "@/platform/integrations/tars/handoff";
 import type { TarsSubmissionPackage } from "@/platform/integrations/tars/submission";
 
 interface Props {
@@ -51,7 +50,6 @@ export function TarsSection(props: Props) {
   const [fuelPercent, setFuelPercent] = useState(props.initialSubmission?.handoff.rental.fuelPercent.toString() ?? props.startFuelPercent?.toString() ?? "");
   const [documentNumber, setDocumentNumber] = useState(props.tarsDocumentNumber ?? "");
   const [uploadedDocument, setUploadedDocument] = useState(props.tarsDocumentNumber);
-  const [downloaded, setDownloaded] = useState(false);
   const [review, setReview] = useState<Review | null>(initialReview);
   const [status, setStatus] = useState(props.submissionStatus);
   const [attempts, setAttempts] = useState(props.submissionAttempts);
@@ -59,45 +57,20 @@ export function TarsSection(props: Props) {
   const [error, setError] = useState<string | null>(props.submissionError);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const filename = `tars-${props.rentalId.slice(0, 8)}.json`;
   const missing = [
     props.autoEnabled && !props.customerEmiratesId && "Add the customer's Emirates ID",
     props.autoEnabled && !props.customerDocumentsReviewed && "Review the customer's documents",
     !props.vehicleVin && "Add the vehicle VIN",
   ].filter(Boolean) as string[];
 
-  function currentHandoff() {
-    return parseTarsHandoff({
-      version: TARS_HANDOFF_VERSION,
-      rentalId: props.rentalId,
-      agreementNumber,
-      signatureConfirmed,
-      customer: { name: props.customerName, emiratesId: props.customerEmiratesId },
-      vehicle: { plate: props.vehiclePlate, vin: props.vehicleVin },
-      rental: {
-        startAt: props.startAt,
-        returnAt: props.returnAt,
-        location,
-        odometer: Number(odometer),
-        fuelPercent: Number(fuelPercent),
-      },
-    });
-  }
-
-  function downloadPackage() {
-    setError(null);
-    try {
-      const handoff = currentHandoff();
-      const url = URL.createObjectURL(new Blob([`${JSON.stringify(handoff, null, 2)}\n`], { type: "application/json" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-      URL.revokeObjectURL(url);
-      setDownloaded(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "The TARS package is incomplete");
-    }
+  function manualLinks() {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {props.contractUrl && <a href={props.contractUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-field border border-line bg-surface px-3 text-sm font-medium text-brand-700 hover:bg-sunken"><Download className="h-4 w-4" /> Download filled PDF</a>}
+        <a href="/forms/rma-rental-contract-blank.pdf" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-field border border-line bg-surface px-3 text-sm font-medium text-brand-700 hover:bg-sunken"><FileText className="h-4 w-4" /> Download blank form</a>
+        <a href="https://tars.rta.ae/apps/business/en/rentals" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-field border border-line bg-surface px-3 text-sm font-medium text-brand-700 hover:bg-sunken"><ExternalLink className="h-4 w-4" /> Open TARS</a>
+      </div>
+    );
   }
 
   async function reviewSubmission() {
@@ -194,7 +167,8 @@ export function TarsSection(props: Props) {
           <p className="text-xs text-warn">{!props.vehicleVin ? "Add the vehicle VIN first." : "Create the contract first; it assigns the agreement number."}</p>
         ) : (
           <>
-            <p className="text-xs text-ink-2">Register the contract in TARS with exactly these values, then confirm below.</p>
+            <p className="text-xs text-ink-2">Download the filled contract, upload it in TARS with exactly these values, then confirm below.</p>
+            {manualLinks()}
             <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1 rounded-field bg-sunken p-3 text-sm">
               {rows.map(([label, value]) => (<div key={label} className="contents"><dt className="text-ink-3">{label}</dt><dd className="min-w-0 break-words font-medium text-ink tnum">{value}</dd></div>))}
             </dl>
@@ -263,11 +237,11 @@ export function TarsSection(props: Props) {
             </div>}
           </div>}
 
-          <details className="text-xs text-ink-2" open={!props.autoEnabled}>
-            <summary className="cursor-pointer font-medium text-ink">Manual TARS package</summary>
+          <details className="text-xs text-ink-2">
+            <summary className="cursor-pointer font-medium text-ink">Manual TARS fallback</summary>
             <div className="mt-3 space-y-3">
-              <Button size="sm" variant="secondary" onClick={downloadPackage} disabled={!signatureConfirmed}><Download className="h-4 w-4" /> Download TARS package</Button>
-              {downloaded && <div className="rounded-field bg-sunken p-3"><p>Run this with the signed PDF and review the Summary in TARS:</p><code className="mt-2 block break-all text-ink">npx tsx scripts/tars-prepare.ts ~/Downloads/{filename} --contract /path/to/signed.pdf</code></div>}
+              <p>If automatic submission fails, upload the filled PDF manually in TARS.</p>
+              {manualLinks()}
               <div className="border-t border-line-soft pt-3"><Label htmlFor="tars-document">TARS document number (after manual submit)</Label><div className="flex flex-col gap-2 sm:flex-row"><Input id="tars-document" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} placeholder="e.g. 56235-3382" /><Button size="sm" onClick={confirmUpload} disabled={busy || !signatureConfirmed || !documentNumber.trim()}><UploadCloud className="h-4 w-4" /> {busy ? "Recording…" : "Record confirmed upload"}</Button></div></div>
             </div>
           </details>

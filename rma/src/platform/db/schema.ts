@@ -1021,6 +1021,7 @@ export const rental = tenantTable(
     returnDate: timestamp("return_date", { withTimezone: true }).notNull(),
     actualReturnDate: timestamp("actual_return_date", { withTimezone: true }),
     dailyRate: integer("daily_rate").notNull(),
+    rentalSubtotal: integer("rental_subtotal").notNull().default(0),
     totalDays: integer("total_days").notNull(),
     deposit: integer("deposit").notNull().default(0),
     total: integer("total").notNull(),

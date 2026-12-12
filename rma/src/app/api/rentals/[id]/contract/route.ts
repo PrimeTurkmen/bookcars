@@ -6,7 +6,6 @@ import { getTenantRoles, isPlatformAdmin } from "@/platform/auth/authorization";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { customer, rental, vehicle } from "@/platform/db/schema";
 import { buildRentalContractPdf, missingRentalContractFields, type RentalContractPdfData } from "@/lib/pdf/rental-contract";
-import { rentalPricingDays } from "@/modules/rental/pricing";
 import { storeRentalContract, syncTarsRentalContract } from "@/modules/rental/contract-documents";
 import { TarsClient } from "@/platform/integrations/tars/client";
 import { loadSession } from "@/platform/integrations/tars/session-store";
@@ -95,7 +94,7 @@ export async function POST(
         totalDays: row.r.totalDays,
         dailyRate: row.r.dailyRate,
         deposit: row.r.deposit,
-        rentalSubtotal: row.r.dailyRate * rentalPricingDays(row.r.totalDays),
+        rentalSubtotal: row.r.rentalSubtotal,
         dailyKmLimit: row.r.dailyMileageLimitKm == null ? null : String(row.r.dailyMileageLimitKm),
         extraKmFee: "3 /km",
         returnRemarks: row.r.damageNotes,

@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
 import { auditEvent, rental, vehicleTimelineEvent } from "@/platform/db/schema";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
-import { booking as legacyBooking } from "@/platform/db/rental-extras";
+import { booking as legacyBooking, quoteRental } from "@/platform/db/rental-extras";
 import { calculateRentalExtension } from "./extension-calculation";
 
 export async function confirmRentalExtensionForTenant(home: string, actorId: string | null, rentalId: string, newReturnDate: Date): Promise<void> {
@@ -37,10 +37,15 @@ export async function confirmRentalExtensionForTenant(home: string, actorId: str
       total: current.total,
       balanceDue: current.balanceDue,
     });
-    const { extraDays, extraPricedDays, extraTotal, newTotalDays, newTotal, newBalanceDue } = calculation;
+    const quoted = await quoteRental(tx, home, current.vehicleId, calculation.newTotalDays, current.channel === "b2b" ? "b2b" : "b2c").catch(() => null);
+    const rentalSubtotal = quoted && quoted.dailyRate === current.dailyRate ? quoted.subtotal : current.rentalSubtotal + calculation.extraTotal;
+    const extraTotal = rentalSubtotal - current.rentalSubtotal;
+    const newTotal = current.total + extraTotal;
+    const newBalanceDue = current.balanceDue + extraTotal;
     await tx.update(rental).set({
       returnDate: newReturnDate,
-      totalDays: newTotalDays,
+      totalDays: calculation.newTotalDays,
+      rentalSubtotal,
       total: newTotal,
       balanceDue: newBalanceDue,
       extensionStatus: "extension_confirmed",
@@ -56,7 +61,7 @@ export async function confirmRentalExtensionForTenant(home: string, actorId: str
       action: "rental.extension.confirmed",
       entityType: "rental",
       entityId: rentalId,
-      intent: `Manager extended return to ${newReturnDate.toISOString()}; ${extraDays} calendar days extended, ${extraPricedDays} paid days and ${extraTotal} AED added`,
+      intent: `Manager extended return to ${newReturnDate.toISOString()}; ${calculation.extraDays} calendar days extended, ${calculation.extraPricedDays} paid days and ${extraTotal} AED added`,
     });
   });
 }

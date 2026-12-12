@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { buildRentalContractPdf, missingRentalContractFields, type RentalContractPdfData } from "./rental-contract";
+import { buildBlankRentalContractPdf, buildRentalContractPdf, missingRentalContractFields, type RentalContractPdfData } from "./rental-contract";
 
 const valid: RentalContractPdfData = {
   reference: "36ACBA19",
@@ -36,19 +36,27 @@ describe("RMA rental contract", () => {
     expect(missingRentalContractFields(valid)).toEqual([]);
   });
 
-  it("uses the one-page RMA form and removes the sample signature field", async () => {
+  it("uses the one-page TARS form and removes the sample signature field", async () => {
     const bytes = await buildRentalContractPdf(valid);
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getForm().getFields()).toEqual([]);
     expect(pdf.getTitle()).toBe("RMA Vehicle Rental Contract 36ACBA19");
   });
+
+  it("creates the printable blank letterhead with fillable cells", async () => {
+    const pdf = await PDFDocument.load(await buildBlankRentalContractPdf());
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getForm().getFields()).toHaveLength(31);
+    expect(pdf.getTitle()).toBe("RMA Vehicle Rental Contract - Blank");
+  });
 });
 
 describe("order type printed on the contract", () => {
   it("is weekly from 7 days, with the price of seven days", async () => {
     const { contractTerm } = await import("./rental-contract");
-    expect(contractTerm(7, 900, 6300)).toEqual({ type: "weekly", rate: 6300 });
+    expect(contractTerm(7, 300, 1700)).toEqual({ type: "weekly", rate: 1700 });
+    expect(contractTerm(14, 300, 3400)).toEqual({ type: "weekly", rate: 1700 });
     expect(contractTerm(10, 900, 9000)).toEqual({ type: "weekly", rate: 6300 });
   });
   it("is monthly for 28 to 31 days, billed as 30 days", async () => {

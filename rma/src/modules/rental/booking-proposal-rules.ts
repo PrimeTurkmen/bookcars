@@ -9,6 +9,49 @@ export interface ChatBookingFacts {
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const key = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const STATUS_BUSY = new Set(["on_rent", "reserved", "overdue", "in_service"]);
+
+export interface BookingAvailability {
+  id: string;
+  label: string;
+  plate: string;
+  available: boolean;
+  busyUntil: string | null;
+}
+
+export function rentalEligibility(input: {
+  documentsReviewed: boolean;
+  returningClient: boolean;
+  drivingLicenseExpiry: string | null;
+  emiratesId: string | null;
+  emiratesIdExpiry: string | null;
+  passportNumber: string | null;
+  passportExpiry: string | null;
+  requiredUntil: string;
+}): { returningClient: boolean; canRent: boolean; reasons: string[] } {
+  const reasons: string[] = [];
+  if (!input.documentsReviewed) reasons.push("Review the customer's documents first.");
+  if (!input.drivingLicenseExpiry) reasons.push("Add the driving licence expiry date.");
+  else if (input.drivingLicenseExpiry < input.requiredUntil) reasons.push(`Driving licence expires before the rental ends (${input.drivingLicenseExpiry}).`);
+  const emiratesIdValid = Boolean(input.emiratesId && input.emiratesIdExpiry && input.emiratesIdExpiry >= input.requiredUntil);
+  const passportValid = Boolean(input.passportNumber && input.passportExpiry && input.passportExpiry >= input.requiredUntil);
+  if (!emiratesIdValid && !passportValid) reasons.push("Add an Emirates ID or passport valid until the return date.");
+  return { returningClient: input.returningClient, canRent: reasons.length === 0, reasons };
+}
+
+export function availabilityForFleet(
+  fleet: Array<{ id: string; make: string; model: string; plate: string; status: string }>,
+  holds: Array<{ vehicleId: string; busyUntil: string | null }>,
+): BookingAvailability[] {
+  const byVehicle = new Map(holds.map((hold) => [hold.vehicleId, hold.busyUntil]));
+  return fleet.map((car) => ({
+    id: car.id,
+    label: `${car.make} ${car.model}`,
+    plate: car.plate,
+    available: !STATUS_BUSY.has(car.status) && !byVehicle.has(car.id),
+    busyUntil: byVehicle.get(car.id) ?? null,
+  }));
+}
 
 /** Keep only well-formed values from a model answer; anything doubtful becomes null. */
 export function parseChatBookingFacts(value: unknown): ChatBookingFacts {
