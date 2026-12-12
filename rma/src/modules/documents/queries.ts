@@ -34,7 +34,7 @@ export async function deleteDocument(tenantId: string, documentId: string) {
       await tx.update(rental).set({ contractUrl: null, taqeeqSignedAt: null, onboardingStage: "ocr_review", updatedAt: new Date() })
         .where(and(eq(rental.id, row.entityId), eq(rental.contractUrl, existing.publicUrl)));
       await tx.update(rentalSignature).set({ status: "cancelled" })
-        .where(and(eq(rentalSignature.rentalId, row.entityId), eq(rentalSignature.status, "pending")));
+        .where(eq(rentalSignature.rentalId, row.entityId));
     }
     return row ?? null;
   });
