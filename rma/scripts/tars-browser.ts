@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 
 const SESSION = "rma-tars";
 const CLI = process.env.TARS_AGENT_BROWSER_CLI ?? resolve(process.cwd(), "node_modules", ".bin", "agent-browser");
+const PROXY = process.env.TARS_BROWSER_PROXY?.trim();
 
 export function tarsBrowser(args: string[], input?: string): string {
-  const result = spawnSync(CLI, ["--session", SESSION, "--session-name", SESSION, ...args], {
+  const result = spawnSync(CLI, ["--session", SESSION, "--session-name", SESSION, ...(PROXY ? ["--proxy", PROXY] : []), ...args], {
     input,
     encoding: "utf8",
     timeout: 45_000,
