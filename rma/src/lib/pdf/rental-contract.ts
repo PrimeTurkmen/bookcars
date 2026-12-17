@@ -138,7 +138,10 @@ const HEADER_BASELINE = 151.3;
 
 export function contractTerm(totalDays: number | null | undefined, dailyRate: number | null | undefined, rentalSubtotal: number | null | undefined): { type: "daily" | "weekly" | "monthly"; rate: number | null } {
   const days = totalDays ?? 0;
-  if (days >= 28) return { type: "monthly", rate: days <= 31 ? rentalSubtotal ?? null : dailyRate == null ? null : dailyRate * 30 };
+  if (days >= 28 && days <= 31) return { type: "monthly", rate: rentalSubtotal ?? null };
+  // Whole months: the agreed amount split by month, so 17,000 for 60 days prints 8,500, not 283 × 30.
+  if (days > 31 && days % 30 === 0 && rentalSubtotal != null) return { type: "monthly", rate: rentalSubtotal / (days / 30) };
+  if (days > 31) return { type: "monthly", rate: dailyRate == null ? null : dailyRate * 30 };
   if (days >= 7 && days % 7 === 0 && rentalSubtotal != null) return { type: "weekly", rate: rentalSubtotal / (days / 7) };
   if (days >= 7) return { type: "weekly", rate: dailyRate == null ? null : dailyRate * 7 };
   return { type: "daily", rate: dailyRate ?? null };

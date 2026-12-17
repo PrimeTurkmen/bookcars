@@ -7,6 +7,7 @@ import { task, auditEvent } from "@/platform/db/schema";
 import { getTenantBySlug } from "@/platform/auth/tenant";
 import { canManageTasksForTenant, requireAuth } from "@/platform/auth/authorization";
 import { assertNotPreviewMode } from "@/platform/tenancy/guard";
+import { getServerTr } from "@/platform/i18n/lang";
 
 // Create a task and assign it to a role (board). Used by admin to dispatch
 // work to any role, including security.
@@ -17,7 +18,7 @@ export async function createTask(tenantSlug: string, formData: FormData) {
   const actorId = await requireAuth();
 
   const title = String(formData.get("title") ?? "").trim();
-  if (!title) throw new Error("Title is required");
+  if (!title) throw new Error((await getServerTr())("Title is required", "Укажите название задачи"));
   const companyId = String(formData.get("companyId") ?? "").trim() || null;
   const role = String(formData.get("role") ?? "").trim() || null;
   const dueStr = String(formData.get("dueDate") ?? "").trim();

@@ -16,6 +16,7 @@ import { replyStatusDisplay } from "@/lib/wa-reply-status";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { Card, CardHeader, Badge, Button, EmptyState, cx } from "@/components/ui";
 import { MessageSquare, Search, Send } from "lucide-react";
+import { useTr } from "@/platform/i18n/client";
 
 // Simple refetch/polling for this increment — SSE/realtime push is a later
 // increment (see task brief). 8s balances "feels live" against load on a
@@ -50,6 +51,7 @@ export function ChatThread({
   initialThread: LeadThreadMessage[];
   initialReplyContext: LeadReplyComposerContext;
 }) {
+  const tr = useTr();
   const [thread, setThread] = useState<LeadThreadMessage[]>(initialThread);
   const [replyContext, setReplyContext] = useState<LeadReplyComposerContext>(initialReplyContext);
   const [draft, setDraft] = useState("");
@@ -96,7 +98,7 @@ export function ChatThread({
       setDraft("");
       await refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't send the message.");
+      setError(e instanceof Error ? e.message : tr("Couldn't send the message.", "Не удалось отправить сообщение."));
     } finally {
       setSending(false);
     }
@@ -120,7 +122,7 @@ export function ChatThread({
       }
       await refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't find a chat.");
+      setError(e instanceof Error ? e.message : tr("Couldn't find a chat.", "Чат не найден."));
     } finally {
       setLinking(false);
     }
@@ -140,15 +142,15 @@ export function ChatThread({
         <div className="flex flex-1 items-center justify-center p-6">
           <EmptyState
             icon={<MessageSquare className="h-5 w-5" />}
-            title="No WhatsApp chat linked"
+            title={tr("No WhatsApp chat linked", "Чат WhatsApp не привязан")}
             description={
               entityType === "lead"
-                ? "No messages are linked to this lead yet. Try finding the chat by the lead's phone number."
-                : "No messages are linked to this customer yet. Try finding the chat by the customer's phone number."
+                ? tr("No messages are linked to this lead yet. Try finding the chat by the lead's phone number.", "К этой заявке пока не привязаны сообщения. Найдите чат по номеру телефона.")
+                : tr("No messages are linked to this customer yet. Try finding the chat by the customer's phone number.", "К этому клиенту пока не привязаны сообщения. Найдите чат по номеру телефона.")
             }
             action={
               <Button onClick={handleLinkByPhone} disabled={linking}>
-                <Search className="h-4 w-4" /> {linking ? "Searching…" : "Find by number"}
+                <Search className="h-4 w-4" /> {linking ? tr("Searching…", "Ищем…") : tr("Find by number", "Найти по номеру")}
               </Button>
             }
           />
@@ -217,7 +219,7 @@ export function ChatThread({
         {error && <p className="mb-2 text-sm text-danger">{error}</p>}
         {!replyContext ? (
           <p className="rounded-field border border-line bg-sunken/60 px-3 py-2 text-xs text-ink-3">
-            No WhatsApp line linked — link a chat by number to reply from here.
+            {tr("No WhatsApp line linked — link a chat by number to reply from here.", "Линия WhatsApp не привязана — привяжите чат по номеру, чтобы отвечать отсюда.")}
           </p>
         ) : !replyContext.sendEnabled ? (
           <p className="mb-2 rounded-field border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
@@ -232,11 +234,11 @@ export function ChatThread({
             onKeyDown={handleKeyDown}
             disabled={!replyContext || sending}
             rows={2}
-            placeholder={replyContext ? "Type a message… (Enter to send, Shift+Enter for a new line)" : "No WhatsApp line linked"}
+            placeholder={replyContext ? tr("Type a message… (Enter to send, Shift+Enter for a new line)", "Напишите сообщение… (Enter — отправить, Shift+Enter — новая строка)") : tr("No WhatsApp line linked", "Линия WhatsApp не привязана")}
             className={TEXTAREA_CLS}
           />
           <Button onClick={handleSend} disabled={!replyContext || sending || !draft.trim()}>
-            <Send className="h-4 w-4" /> {sending ? "Sending…" : "Send"}
+            <Send className="h-4 w-4" /> {sending ? tr("Sending…", "Отправляем…") : tr("Send", "Отправить")}
           </Button>
         </div>
       </div>

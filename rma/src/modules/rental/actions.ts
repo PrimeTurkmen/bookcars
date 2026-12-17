@@ -20,7 +20,7 @@ import { isBookingBasis } from "./booking";
 import { parseTarsDocumentNumber } from "@/platform/integrations/tars/handoff";
 import { calculateMileageUsage } from "./mileage";
 import { assertValidCustomerRating, calculateReturnCharges } from "./return-charges";
-import { resolveRentalPricing, rentalPricingDays, type CustomerType } from "./pricing";
+import { dailyRateFromPeriodPrice, resolveRentalPricing, rentalPricingDays, type CustomerType } from "./pricing";
 
 function daysBetween(a: Date, b: Date) {
   const ms = b.getTime() - a.getTime();
@@ -595,6 +595,8 @@ export async function moveRentalDates(
         vehicleId: rental.vehicleId,
         status: rental.status,
         dailyRate: rental.dailyRate,
+        rentalSubtotal: rental.rentalSubtotal,
+        totalDays: rental.totalDays,
         channel: rental.channel,
         deposit: rental.deposit,
         startDate: rental.startDate,
@@ -656,7 +658,10 @@ export async function moveRentalDates(
 
     const totalDays = Math.max(1, Math.round((returnDate.getTime() - start.getTime()) / 86_400_000));
     const quoted = await quoteRental(tx, home, r.vehicleId, totalDays, r.channel === "b2b" ? "b2b" : "b2c").catch(() => null);
-    const rentalSubtotal = quoted && quoted.dailyRate === r.dailyRate ? quoted.subtotal : r.dailyRate * rentalPricingDays(totalDays);
+    // Same length = same agreed price: a move must not re-derive a price the manager typed for the whole period.
+    const rentalSubtotal = totalDays === r.totalDays && r.rentalSubtotal > 0
+      ? r.rentalSubtotal
+      : quoted && quoted.dailyRate === r.dailyRate ? quoted.subtotal : r.dailyRate * rentalPricingDays(totalDays);
     const total = rentalSubtotal + (r.deposit ?? 0);
     // Keep the amount already paid fixed and re-derive the debt — before this,
     // a drag changed `total` but left `balanceDue` stale.
@@ -700,6 +705,8 @@ export interface CreateRentalFromQuoteInput {
   dailyMileageLimitKm?: number;
   /** Explicit manager override; also the fallback when no price tier matches. */
   manualDailyRate?: number;
+  /** One agreed price for the whole period (e.g. 8,500 for a month). Wins over the daily rate. */
+  manualPeriodPrice?: number;
   /** Overrides the tier deposit when provided. */
   manualDeposit?: number;
 }
@@ -826,16 +833,19 @@ async function createRentalFromQuoteImpl(
     // 2) Tier price by default; the manager can adjust the actual rate and deposit.
     const totalDays = daysBetween(data.startDate, data.returnDate);
     const tier = await quoteRental(tx, home, data.vehicleId, totalDays, channel).catch(() => null);
+    const periodPrice = customerType === "owner" ? undefined : data.manualPeriodPrice;
     const { dailyRate, deposit, pricedFromTier } = resolveRentalPricing({
       totalDays,
       channel,
       customerType,
       tierDailyRate: tier?.dailyRate,
       tierDeposit: tier?.deposit,
-      manualDailyRate: data.manualDailyRate,
+      manualDailyRate: periodPrice !== undefined ? dailyRateFromPeriodPrice(periodPrice, totalDays) : data.manualDailyRate,
       manualDeposit: data.manualDeposit,
     });
-    const subtotal = pricedFromTier && tier ? tier.subtotal : dailyRate * rentalPricingDays(totalDays);
+    const subtotal = periodPrice !== undefined
+      ? periodPrice
+      : pricedFromTier && tier ? tier.subtotal : dailyRate * rentalPricingDays(totalDays);
     const total = subtotal + deposit;
 
     // 3) Deal → rental link: validate the deal and inherit its lead linkage.

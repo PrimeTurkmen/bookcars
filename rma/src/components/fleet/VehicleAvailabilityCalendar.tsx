@@ -7,6 +7,7 @@ import { getCalendarSlots } from "@/modules/rental/booking-queries";
 import { rentalIsLongTerm } from "@/modules/rental/operations";
 import { CreateRentalModal } from "@/components/modals/CreateRentalModal";
 import { ChevronLeft, ChevronRight, CalendarRange, Car, Plus } from "lucide-react";
+import { useTr } from "@/platform/i18n/client";
 
 type Vehicle = {
   id: string;
@@ -40,12 +41,21 @@ const STATUS_STYLE: Record<string, string> = {
   cancelled: "bg-line-soft opacity-50",
 };
 
-const LEGEND: Array<{ label: string; dot: string }> = [
-  { label: "Reserved", dot: "bg-warn" },
-  { label: "Active", dot: "bg-success" },
-  { label: "Returned", dot: "bg-info" },
-  { label: "Completed", dot: "bg-line" },
+const LEGEND: Array<{ en: string; ru: string; dot: string }> = [
+  { en: "Reserved", ru: "Бронь", dot: "bg-warn" },
+  { en: "Active", ru: "В аренде", dot: "bg-success" },
+  { en: "Returned", ru: "Возвращена", dot: "bg-info" },
+  { en: "Completed", ru: "Завершена", dot: "bg-line" },
 ];
+
+const STATUS_RU: Record<string, string> = {
+  reserved: "бронь",
+  active: "в аренде",
+  overdue: "просрочена",
+  returned: "возвращена",
+  completed: "завершена",
+  cancelled: "отменена",
+};
 
 function startOfMonth(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
@@ -90,6 +100,7 @@ export function VehicleAvailabilityCalendar({
   initialRentals: RentalSlot[];
   initialMonth: Date;
 }) {
+  const tr = useTr();
   const [month, setMonth] = useState(startOfMonth(initialMonth));
   const [rentals, setRentals] = useState<RentalSlot[]>(initialRentals);
   // The mount effect immediately refetches the month, so loading starts true;
@@ -105,7 +116,7 @@ export function VehicleAvailabilityCalendar({
   }
 
   const days = useMemo(() => daysInMonth(month), [month]);
-  const monthLabel = month.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const monthLabel = month.toLocaleDateString(tr("en-US", "ru-RU"), { month: "long", year: "numeric" });
 
   const refresh = useCallback(() => {
     setLoading(true);
@@ -152,22 +163,22 @@ export function VehicleAvailabilityCalendar({
   return (
     <div>
       <PageHeader
-        title="Fleet availability"
-        subtitle="Vehicle bookings by day"
+        title={tr("Fleet availability", "Календарь занятости")}
+        subtitle={tr("Vehicle bookings by day", "Брони машин по дням")}
         icon={<CalendarRange className="h-4.5 w-4.5" />}
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => setShowModal(true)}>
-              <Plus className="h-4 w-4" /> New booking
+              <Plus className="h-4 w-4" /> {tr("New booking", "Новая бронь")}
             </Button>
             <ButtonLink href={`/${tenantSlug}/fleet`} variant="secondary" size="sm">
-              Fleet list
+              {tr("Fleet list", "Список машин")}
             </ButtonLink>
             <div className="flex items-center rounded-field border border-line bg-surface shadow-card">
               <button
                 onClick={prevMonth}
                 className="rounded-l-field p-1.5 text-ink-2 transition-colors hover:bg-sunken hover:text-ink"
-                aria-label="Previous month"
+                aria-label={tr("Previous month", "Предыдущий месяц")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -177,7 +188,7 @@ export function VehicleAvailabilityCalendar({
               <button
                 onClick={nextMonth}
                 className="rounded-r-field p-1.5 text-ink-2 transition-colors hover:bg-sunken hover:text-ink"
-                aria-label="Next month"
+                aria-label={tr("Next month", "Следующий месяц")}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -202,18 +213,18 @@ export function VehicleAvailabilityCalendar({
 
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-2">
         {LEGEND.map((l) => (
-          <span key={l.label} className="inline-flex items-center gap-1.5">
-            <span className={cx("h-2 w-2 rounded-full", l.dot)} /> {l.label}
+          <span key={l.en} className="inline-flex items-center gap-1.5">
+            <span className={cx("h-2 w-2 rounded-full", l.dot)} /> {tr(l.en, l.ru)}
           </span>
         ))}
-        {loading && <span className="ml-auto text-ink-3">Updating…</span>}
+        {loading && <span className="ml-auto text-ink-3">{tr("Updating…", "Обновляем…")}</span>}
       </div>
 
       {vehicles.length === 0 ? (
         <EmptyState
           icon={<Car className="h-5 w-5" />}
-          title="No vehicles found"
-          description="Add rental vehicles to the fleet to see their availability here."
+          title={tr("No vehicles found", "Машин нет")}
+          description={tr("Add rental vehicles to the fleet to see their availability here.", "Добавьте машины в автопарк, чтобы видеть их занятость.")}
         />
       ) : (
         <div className="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
@@ -223,7 +234,7 @@ export function VehicleAvailabilityCalendar({
           >
             {/* Header */}
             <div className="sticky left-0 z-10 border-b border-r border-line bg-sunken px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
-              Vehicle
+              {tr("Vehicle", "Машина")}
             </div>
             {Array.from({ length: days }, (_, i) => i + 1).map((day) => {
               const date = new Date(month.getFullYear(), month.getMonth(), day);
@@ -275,6 +286,7 @@ function VehicleRow({
   tenantSlug: string;
   today: Date;
 }) {
+  const tr = useTr();
   const dayCells = useMemo(() => {
     return Array.from({ length: days }, (_, i) => {
       const day = new Date(month.getFullYear(), month.getMonth(), i + 1);
@@ -317,14 +329,14 @@ function VehicleRow({
                     // Legacy sheet booking — no detail page to link to.
                     <div
                       key={r.rental.id}
-                      title={`${r.customerName ?? "Booking"} · ${r.rental.status} (imported)`}
+                      title={`${r.customerName ?? tr("Booking", "Бронь")} · ${tr(r.rental.status, STATUS_RU[r.rental.status] ?? r.rental.status)} ${tr("(imported)", "(импорт)")}`}
                       className={cx("block h-2 w-full rounded-full", STATUS_STYLE[r.rental.status] ?? "bg-line")}
                     />
                   ) : (
                     <Link
                       key={r.rental.id}
                       href={`/${tenantSlug}/rentals/${r.rental.id}`}
-                      title={`${r.customerName ?? "Rental"} · ${r.rental.status}${rentalIsLongTerm(r.rental) ? " · long-term" : ""}`}
+                      title={`${r.customerName ?? tr("Rental", "Аренда")} · ${tr(r.rental.status, STATUS_RU[r.rental.status] ?? r.rental.status)}${rentalIsLongTerm(r.rental) ? tr(" · long-term", " · долгосрочная") : ""}`}
                       className={cx(
                         "block h-2 w-full rounded-full transition-opacity hover:opacity-75",
                         STATUS_STYLE[r.rental.status] ?? "bg-line"

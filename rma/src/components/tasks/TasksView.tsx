@@ -20,6 +20,32 @@ import { formatDate, humaniseStatus } from "@/lib/format";
 import { createTask, reassignTask, completeTask, updateTaskStatus } from "@/modules/tasks/actions";
 
 import type { task as TaskTable } from "@/platform/db/schema";
+import { useTr, type Tr } from "@/platform/i18n/client";
+
+function ruPlural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+const statusLabel = (tr: Tr, s: string): string =>
+  ({ open: tr("Open", "Открыта"), in_progress: tr("In progress", "В работе"), done: tr("Done", "Готово") } as Record<string, string>)[s] ?? humaniseStatus(s);
+
+const roleLabel = (tr: Tr, r: string): string =>
+  ({
+    sales: tr("sales", "продажи"),
+    sales_manager: tr("sales_manager", "менеджер продаж"),
+    general_manager: tr("general_manager", "управляющий"),
+    security: tr("security", "безопасность"),
+    programs_department: tr("programs_department", "отдел программ"),
+    finance: tr("finance", "финансы"),
+    fleet: tr("fleet", "автопарк"),
+    primary: tr("primary", "основной"),
+    technical: tr("technical", "технический отдел"),
+    hr: tr("hr", "кадры"),
+  } as Record<string, string>)[r] ?? r;
 
 type Task = typeof TaskTable.$inferSelect;
 type Company = { id: string; name: string; businessLine: string };
@@ -49,6 +75,7 @@ export default function TasksView({
   companies?: Company[];
   canManage?: boolean;
 }) {
+  const tr = useTr();
   const [filter, setFilter] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -84,14 +111,14 @@ export default function TasksView({
   return (
     <div>
       <PageHeader
-        title="Tasks"
-        subtitle={`${tasks.length} task${tasks.length === 1 ? "" : "s"} — operational + delegated`}
+        title={tr("Tasks", "Задачи")}
+        subtitle={tr(`${tasks.length} task${tasks.length === 1 ? "" : "s"} — operational + delegated`, `${tasks.length} ${ruPlural(tasks.length, "задача", "задачи", "задач")} — текущие и порученные`)}
         icon={<ClipboardList className="h-4.5 w-4.5" />}
         action={
           canManage ? (
             <Button onClick={() => setShowCreate(true)}>
               <Plus className="h-4 w-4" />
-              New task
+              {tr("New task", "Новая задача")}
             </Button>
           ) : undefined
         }
@@ -109,7 +136,7 @@ export default function TasksView({
             filter === null ? "bg-brand-600 text-white" : "bg-sunken text-ink-2 hover:bg-brand-50 hover:text-brand-700"
           )}
         >
-          All
+          {tr("All", "Все")}
         </button>
         {["open", "in_progress", "done"].map((s) => (
           <button
@@ -120,7 +147,7 @@ export default function TasksView({
               filter === s ? "bg-brand-600 text-white" : "bg-sunken text-ink-2 hover:bg-brand-50 hover:text-brand-700"
             )}
           >
-            {humaniseStatus(s)}
+            {statusLabel(tr, s)}
           </button>
         ))}
       </div>
@@ -129,7 +156,7 @@ export default function TasksView({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {(columns.length > 0 ? columns : [null]).map((col) => (
             <Card key={col ?? "all"} className="overflow-hidden">
-              <CardHeader title={col ?? "Tasks"} />
+              <CardHeader title={col ?? tr("Tasks", "Задачи")} />
               <ul className="divide-y divide-line-soft">
                 {filtered
                   .filter((t) => (col ? t.column === col : true))
@@ -141,9 +168,9 @@ export default function TasksView({
                       </div>
                       {t.description && <p className="mt-1 line-clamp-2 text-xs text-ink-2">{t.description}</p>}
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <Badge tone={STATUS_TONE[t.status] ?? "neutral"}>{humaniseStatus(t.status)}</Badge>
+                        <Badge tone={STATUS_TONE[t.status] ?? "neutral"}>{statusLabel(tr, t.status)}</Badge>
                         {t.board && <Badge tone="brand">{t.board}</Badge>}
-                        {t.dueDate && <span className="text-[10px] text-ink-3">Due {formatDate(t.dueDate)}</span>}
+                        {t.dueDate && <span className="text-[10px] text-ink-3">{tr("Due", "Срок")} {formatDate(t.dueDate)}</span>}
                       </div>
                       {canManage && (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -154,7 +181,7 @@ export default function TasksView({
                             disabled={busyId === t.id}
                             onClick={() => onToggleDone(t.id, t.status !== "done")}
                           >
-                            {t.status === "done" ? "Reopen" : "Complete"}
+                            {t.status === "done" ? tr("Reopen", "Вернуть в работу") : tr("Complete", "Выполнено")}
                           </Button>
                           <Select
                             defaultValue=""
@@ -162,9 +189,9 @@ export default function TasksView({
                             onChange={(e) => onReassign(t.id, e.target.value)}
                             className="h-7 px-2 pr-7 text-xs"
                           >
-                            <option value="">Reassign to…</option>
+                            <option value="">{tr("Reassign to…", "Передать…")}</option>
                             {ROLES.map((r) => (
-                              <option key={r} value={r}>{r}</option>
+                              <option key={r} value={r}>{roleLabel(tr, r)}</option>
                             ))}
                           </Select>
                         </div>
@@ -178,8 +205,8 @@ export default function TasksView({
       ) : (
         <EmptyState
           icon={<CheckCircle2 className="h-5 w-5" />}
-          title="No tasks yet"
-          description="Create one with “New task”."
+          title={tr("No tasks yet", "Задач пока нет")}
+          description={tr("Create one with “New task”.", "Создайте задачу кнопкой «Новая задача».")}
         />
       )}
     </div>
@@ -187,6 +214,7 @@ export default function TasksView({
 }
 
 function CreateTaskModal({ tenantSlug, companies, onClose }: { tenantSlug: string; companies: Company[]; onClose: () => void }) {
+  const tr = useTr();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -197,15 +225,15 @@ function CreateTaskModal({ tenantSlug, companies, onClose }: { tenantSlug: strin
       await createTask(tenantSlug, formData);
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not create task");
+      setError(e instanceof Error ? e.message : tr("Could not create task", "Не удалось создать задачу"));
       setBusy(false);
     }
   }
 
   return (
     <Modal
-      title="New task"
-      subtitle="Assign work to a role — e.g. delegate to security."
+      title={tr("New task", "Новая задача")}
+      subtitle={tr("Assign work to a role — e.g. delegate to security.", "Поручите работу отделу — например, безопасности.")}
       onClose={onClose}
     >
       <form action={submit}>
@@ -213,14 +241,14 @@ function CreateTaskModal({ tenantSlug, companies, onClose }: { tenantSlug: strin
 
         <div className="space-y-4">
           <div>
-            <Label htmlFor="task-title">Title</Label>
-            <Input id="task-title" name="title" required className="w-full" placeholder="Contact overdue lessee…" />
+            <Label htmlFor="task-title">{tr("Title", "Название")}</Label>
+            <Input id="task-title" name="title" required className="w-full" placeholder={tr("Contact overdue lessee…", "Связаться с должником…")} />
           </div>
 
           <div>
-            <Label htmlFor="task-company">Branch / company</Label>
+            <Label htmlFor="task-company">{tr("Branch / company", "Филиал / компания")}</Label>
             <Select id="task-company" name="companyId" className="w-full">
-              <option value="">— none —</option>
+              <option value="">{tr("— none —", "— не выбрано —")}</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>{c.name} ({c.businessLine})</option>
               ))}
@@ -228,21 +256,21 @@ function CreateTaskModal({ tenantSlug, companies, onClose }: { tenantSlug: strin
           </div>
 
           <div>
-            <Label htmlFor="task-role">Assign to role</Label>
+            <Label htmlFor="task-role">{tr("Assign to role", "Кому поручить")}</Label>
             <Select id="task-role" name="role" defaultValue="security" className="w-full">
-              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              {ROLES.map((r) => <option key={r} value={r}>{roleLabel(tr, r)}</option>)}
             </Select>
           </div>
 
           <div>
-            <Label htmlFor="task-due">Due date</Label>
+            <Label htmlFor="task-due">{tr("Due date", "Срок")}</Label>
             <Input id="task-due" name="dueDate" type="date" className="w-full" />
           </div>
         </div>
 
         <ModalFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create & assign"}</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{tr("Cancel", "Отмена")}</Button>
+          <Button type="submit" disabled={busy}>{busy ? tr("Creating…", "Создаём…") : tr("Create & assign", "Создать и поручить")}</Button>
         </ModalFooter>
       </form>
     </Modal>

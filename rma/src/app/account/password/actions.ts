@@ -7,7 +7,8 @@ import { user, auditEvent } from "@/platform/db/schema";
 import { requireAuth } from "@/platform/auth/authorization";
 import { getActiveTenant } from "@/platform/auth/tenant";
 import { rateLimit } from "@/platform/security/rate-limit";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import { getServerLang } from "@/platform/i18n/lang";
 
 // Auth Wave 1 (P0-2/P0-3) — ONE action that both SETS a password (when
 // user.password IS NULL) and CHANGES it (requires current password,
@@ -25,6 +26,8 @@ export async function setOrChangePassword(
   formData: FormData
 ): Promise<PasswordActionState> {
   const userId = await requireAuth();
+
+  const ru = authText(await getServerLang());
 
   // Best-effort brute-force guard on the current-password check below —
   // reuses the existing rate-limit module (platform/security/rate-limit.ts),

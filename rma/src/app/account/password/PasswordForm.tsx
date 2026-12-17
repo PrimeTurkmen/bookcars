@@ -4,7 +4,7 @@ import { useActionState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { Button, Label } from "@/components/ui";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { ru } from "@/lib/i18n/ru";
+import { useAuthText } from "@/lib/i18n/use-auth-text";
 import { setOrChangePassword, type PasswordActionState } from "./actions";
 
 export default function PasswordForm({
@@ -16,6 +16,7 @@ export default function PasswordForm({
   hasPassword: boolean;
   next: string;
 }) {
+  const ru = useAuthText();
   const [state, action, pending] = useActionState<PasswordActionState | null, FormData>(
     setOrChangePassword,
     null

@@ -64,6 +64,8 @@ describe("order type printed on the contract", () => {
     expect(contractTerm(28, 200, 6000)).toEqual({ type: "monthly", rate: 6000 });
     expect(contractTerm(31, 200, 6000)).toEqual({ type: "monthly", rate: 6000 });
     expect(contractTerm(45, 200, 9000)).toEqual({ type: "monthly", rate: 6000 });
+    expect(contractTerm(30, 283, 8500)).toEqual({ type: "monthly", rate: 8500 });
+    expect(contractTerm(60, 283, 17000)).toEqual({ type: "monthly", rate: 8500 });
   });
   it("is daily below a week", async () => {
     const { contractTerm } = await import("./rental-contract");

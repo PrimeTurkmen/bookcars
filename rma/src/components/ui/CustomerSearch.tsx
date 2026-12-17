@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getCustomersPaginated } from "@/modules/crm/customer-queries";
+import { useTr } from "@/platform/i18n/client";
 
 type Option = { id: string; label: string };
 
@@ -9,7 +10,7 @@ export function CustomerSearch({
   tenantId,
   value,
   onChange,
-  placeholder = "Search customers…",
+  placeholder,
   initialValue = "",
 }: {
   tenantId: string;
@@ -19,6 +20,8 @@ export function CustomerSearch({
   /** Pre-filled search text (e.g. the lead's customer name). */
   initialValue?: string;
 }) {
+  const tr = useTr();
+  const emptyPlaceholder = placeholder ?? tr("Search customers…", "Найти клиента…");
   const [input, setInput] = useState(initialValue);
   const [options, setOptions] = useState<Option[]>([]);
   const [open, setOpen] = useState(false);
@@ -72,7 +75,7 @@ export function CustomerSearch({
         <input
           type="text"
           className="w-full rounded-field border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand-400"
-          placeholder={value && selectedLabel ? selectedLabel : placeholder}
+          placeholder={value && selectedLabel ? selectedLabel : emptyPlaceholder}
           value={input}
           onChange={(e) => { setInput(e.target.value); setOpen(true); }}
           // A dialog focuses its first field on open; with a customer already chosen that must
@@ -83,6 +86,7 @@ export function CustomerSearch({
           <button
             type="button"
             onClick={handleClear}
+            aria-label={tr("Clear customer", "Сбросить клиента")}
             className="rounded-field border border-line bg-surface px-2 text-xs text-ink-3 hover:text-ink"
           >
             x

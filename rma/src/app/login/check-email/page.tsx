@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { MailCheck } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import { getServerLang } from "@/platform/i18n/lang";
 
-export default function CheckEmailPage() {
+export default async function CheckEmailPage() {
+  const ru = authText(await getServerLang());
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-canvas to-brand-50 px-4">
       <div className="w-full max-w-sm rounded-card border border-line bg-surface p-8 text-center shadow-lifted">

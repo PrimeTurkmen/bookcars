@@ -14,6 +14,7 @@ import type { DispatchPlan } from "@/modules/returns/dispatch";
 import { ProcessReturnModal } from "@/components/modals/ProcessReturnModal";
 import { RotateCcw, Route, Phone, AlertTriangle, CalendarCheck } from "lucide-react";
 import ReturnChecklist from "@/components/returns/ReturnChecklist";
+import { useTr } from "@/platform/i18n/client";
 
 type ReturnRow = {
   rental: {
@@ -52,6 +53,7 @@ export default function ReturnsToday({
   tenantSlug: string;
   actorId?: string;
 }) {
+  const tr = useTr();
   const [plan, setPlan] = useState<DispatchPlan | null>(null);
   const [rows] = useState<ReturnRow[]>(returns);
   const [overdueRows] = useState<ReturnRow[]>(overdue);
@@ -61,14 +63,14 @@ export default function ReturnsToday({
   /** Plain-text plan for pasting into the dispatcher's chat (Telegram/WhatsApp). */
   function formatPlan(p: DispatchPlan): string {
     const lines = [
-      `Driver dispatch — ${p.totalStops} stop${p.totalStops === 1 ? "" : "s"} (~${p.estimatedDurationMinutes} min)`,
+      tr(`Driver dispatch — ${p.totalStops} stop${p.totalStops === 1 ? "" : "s"} (~${p.estimatedDurationMinutes} min)`, `Маршрут водителя — остановок: ${p.totalStops} (~${p.estimatedDurationMinutes} мин)`),
       "",
     ];
     p.stops.forEach((stop, i) => {
       const time = stop.returnDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const phone = stop.customerPhone ? ` — ${stop.customerPhone}` : "";
       lines.push(
-        `${i + 1}. ${stop.customerName} · ${stop.vehiclePlate} — ${stop.vehicleMake ?? ""} ${stop.vehicleModel ?? ""} — return by ${time}${phone}`.replace(/\s+/g, " ").trim()
+        `${i + 1}. ${stop.customerName} · ${stop.vehiclePlate} — ${stop.vehicleMake ?? ""} ${stop.vehicleModel ?? ""} — ${tr("return by", "возврат до")} ${time}${phone}`.replace(/\s+/g, " ").trim()
       );
     });
     return lines.join("\n");
@@ -80,7 +82,7 @@ export default function ReturnsToday({
   async function generatePlan() {
     const stops = rows.map((r) => ({
       rentalId: r.rental.id,
-      customerName: r.customerName ?? "Customer",
+      customerName: r.customerName ?? tr("Customer", "Клиент"),
       customerPhone: r.customerPhone,
       vehiclePlate: r.vehiclePlate ?? "—",
       vehicleMake: r.vehicleMake,
@@ -108,12 +110,12 @@ export default function ReturnsToday({
   return (
     <div>
       <PageHeader
-        title="Returns Today"
-        subtitle={`${rows.length} return${rows.length === 1 ? "" : "s"} scheduled · ${overdueRows.length} overdue`}
+        title={tr("Returns Today", "Возвраты сегодня")}
+        subtitle={tr(`${rows.length} return${rows.length === 1 ? "" : "s"} scheduled · ${overdueRows.length} overdue`, `Возвратов сегодня: ${rows.length} · просрочено: ${overdueRows.length}`)}
         icon={<RotateCcw className="h-4.5 w-4.5" />}
         action={
           <Button onClick={generatePlan} disabled={rows.length === 0}>
-            <Route className="h-4 w-4" /> {copied ? "Copied to clipboard ✓" : "Copy dispatch plan"}
+            <Route className="h-4 w-4" /> {copied ? tr("Copied to clipboard ✓", "Скопировано ✓") : tr("Copy dispatch plan", "Скопировать маршрут водителя")}
           </Button>
         }
       />
@@ -140,10 +142,10 @@ export default function ReturnsToday({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
           <div>
             <p className="text-sm font-medium text-danger">
-              {overdueRows.length} rental{overdueRows.length === 1 ? " is" : "s are"} overdue
+              {tr(`${overdueRows.length} rental${overdueRows.length === 1 ? " is" : "s are"} overdue`, `Просрочено аренд: ${overdueRows.length}`)}
             </p>
             <p className="text-xs text-danger/80">
-              These customers have passed their return date. Contact them immediately.
+              {tr("These customers have passed their return date. Contact them immediately.", "Срок возврата у этих клиентов прошёл. Свяжитесь с ними сразу.")}
             </p>
           </div>
         </div>
@@ -152,18 +154,18 @@ export default function ReturnsToday({
       {plan && (
         <Card className="mb-5 overflow-hidden">
           <CardHeader
-            title="Driver route"
+            title={tr("Driver route", "Маршрут водителя")}
             icon={<Route className="h-3.5 w-3.5" />}
             action={
               <span className="text-xs text-ink-3 tnum">
-                {plan.totalStops} stops · ~{plan.estimatedDurationMinutes} min
+                {tr(`${plan.totalStops} stops · ~${plan.estimatedDurationMinutes} min`, `Остановок: ${plan.totalStops} · ~${plan.estimatedDurationMinutes} мин`)}
               </span>
             }
           />
           <p className="border-b border-line-soft px-4 py-2 text-xs text-ink-3">
             {copied
-              ? "Copied to clipboard — paste into your driver chat."
-              : "Copy the button above to send this into your driver chat."}
+              ? tr("Copied to clipboard — paste into your driver chat.", "Скопировано. Вставьте в чат с водителем.")
+              : tr("Copy the button above to send this into your driver chat.", "Нажмите кнопку выше, чтобы скопировать и отправить водителю.")}
           </p>
           <ol className="divide-y divide-line-soft">
             {plan.stops.map((stop, i) => (
@@ -176,13 +178,13 @@ export default function ReturnsToday({
                     {stop.customerName} · {stop.vehiclePlate}
                   </div>
                   <div className="text-xs text-ink-2">
-                    {stop.vehicleMake} {stop.vehicleModel} · Return by{" "}
+                    {stop.vehicleMake} {stop.vehicleModel} · {tr("Return by", "Возврат до")}{" "}
                     {stop.returnDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
                 {stop.customerPhone && (
                   <a href={`tel:${stop.customerPhone}`} className={CALL_LINK_CLS}>
-                    <Phone className="h-3 w-3" /> Call
+                    <Phone className="h-3 w-3" /> {tr("Call", "Позвонить")}
                   </a>
                 )}
               </li>
@@ -194,8 +196,8 @@ export default function ReturnsToday({
       {rows.length === 0 ? (
         <EmptyState
           icon={<CalendarCheck className="h-5 w-5" />}
-          title="No returns scheduled for today"
-          description="Vehicles due back today will show up here with a one-tap return flow."
+          title={tr("No returns scheduled for today", "Сегодня возвратов нет")}
+          description={tr("Vehicles due back today will show up here with a one-tap return flow.", "Машины, которые должны вернуться сегодня, появятся здесь.")}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -203,13 +205,13 @@ export default function ReturnsToday({
             <Card key={r.rental.id} className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium text-ink">{r.customerName ?? "—"}</span>
-                <Badge tone="success">Today</Badge>
+                <Badge tone="success">{tr("Today", "Сегодня")}</Badge>
               </div>
               <p className="mt-1 text-xs text-ink-2">
                 {r.vehiclePlate} · {r.vehicleMake} {r.vehicleModel}
               </p>
               <p className="mt-2 text-xs text-ink-3">
-                Return by{" "}
+                {tr("Return by", "Возврат до")}{" "}
                 {r.rental.returnDate
                   ? new Date(r.rental.returnDate).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                   : "—"}
@@ -225,7 +227,7 @@ export default function ReturnsToday({
                   className="h-7 px-3 text-xs"
                   onClick={() => handleReturn(r)}
                 >
-                  <RotateCcw className="h-3 w-3" /> Return
+                  <RotateCcw className="h-3 w-3" /> {tr("Return", "Возврат")}
                 </Button>
               </div>
               <ReturnChecklist tenantId={tenantId} rentalId={r.rental.id} />
@@ -236,13 +238,13 @@ export default function ReturnsToday({
 
       {overdueRows.length > 0 && (
         <div className="mt-8">
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">Overdue</h3>
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">{tr("Overdue", "Просрочено")}</h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {overdueRows.map((r) => (
               <Card key={r.rental.id} className="border-danger-line p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-medium text-ink">{r.customerName ?? "—"}</span>
-                  <Badge tone="danger">Overdue</Badge>
+                  <Badge tone="danger">{tr("Overdue", "Просрочено")}</Badge>
                 </div>
                 <p className="mt-1 text-xs text-ink-2">
                   {r.vehiclePlate} · {r.vehicleMake} {r.vehicleModel}
@@ -258,7 +260,7 @@ export default function ReturnsToday({
                     className="h-7 px-3 text-xs"
                     onClick={() => handleReturn(r)}
                   >
-                    <RotateCcw className="h-3 w-3" /> Return
+                    <RotateCcw className="h-3 w-3" /> {tr("Return", "Возврат")}
                   </Button>
                 </div>
                 <ReturnChecklist tenantId={tenantId} rentalId={r.rental.id} />
@@ -276,7 +278,7 @@ export default function ReturnsToday({
       {upcoming.length > 0 && (
         <div className="mt-8">
           <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">
-            Coming back · next 7 days
+            {tr("Coming back · next 7 days", "Вернутся · ближайшие 7 дней")}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {upcoming.map((r) => {
@@ -286,10 +288,10 @@ export default function ReturnsToday({
               // Three states: not looked up yet (act on it), looked up with money
               // owed (loud — recover it before the deposit goes back), or clean.
               const finesBadge = !finesChecked
-                ? { tone: "warning" as const, label: "Check fines" }
+                ? { tone: "warning" as const, label: tr("Check fines", "Проверить штрафы") }
                 : finesAmount > 0
-                  ? { tone: "danger" as const, label: `${finesAmount.toLocaleString()} AED fines` }
-                  : { tone: "success" as const, label: "No fines" };
+                  ? { tone: "danger" as const, label: tr(`${finesAmount.toLocaleString()} AED fines`, `Штрафы: ${finesAmount.toLocaleString()} AED`) }
+                  : { tone: "success" as const, label: tr("No fines", "Штрафов нет") };
               return (
                 <Card key={r.rental.id} className="p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -300,7 +302,7 @@ export default function ReturnsToday({
                     {r.vehiclePlate} · {r.vehicleMake} {r.vehicleModel}
                   </p>
                   <p className="mt-1 text-xs text-ink-3">
-                    Due {r.rental.returnDate ? new Date(r.rental.returnDate).toLocaleDateString() : "—"}
+                    {tr("Due", "Возврат")} {r.rental.returnDate ? new Date(r.rental.returnDate).toLocaleDateString() : "—"}
                   </p>
                   {r.customerPhone && (
                     <div className="mt-3">

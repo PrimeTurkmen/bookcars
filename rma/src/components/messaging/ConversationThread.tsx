@@ -9,6 +9,7 @@ import type { ConversationThread as Thread } from "@/modules/messaging/queries";
 import { queueThreadReply } from "@/modules/messaging/thread-actions";
 import { MessageBody } from "./MessageBody";
 import { formatDateTime } from "@/lib/format";
+import { useTr } from "@/platform/i18n/client";
 
 const TEXTAREA_CLS =
   "w-full resize-none rounded-field border border-line bg-surface p-3 text-sm text-ink placeholder:text-ink-3 " +
@@ -22,6 +23,8 @@ export default function ConversationThread({
   tenantSlug: string;
 }) {
   const router = useRouter();
+  const tr = useTr();
+  const statusLabel = (s: string) => ({ queued: tr("queued", "в очереди"), pending: tr("pending", "в очереди"), sent: tr("sent", "отправлено"), delivered: tr("delivered", "доставлено"), read: tr("read", "прочитано"), failed: tr("failed", "не отправлено"), received: tr("received", "получено") } as Record<string, string>)[s] ?? s;
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export default function ConversationThread({
         fd.append("file", file);
         const res = await fetch("/api/wa/attachment", { method: "POST", body: fd });
         const json = await res.json();
-        if (!res.ok || !json.ok) throw new Error(json.error || "Upload failed");
+        if (!res.ok || !json.ok) throw new Error(json.error || tr("Upload failed", "Файл не загрузился"));
         mediaRef = { token: json.token };
       }
       await queueThreadReply(tenantSlug, thread.jid, trimmed, mediaRef);
@@ -60,7 +63,7 @@ export default function ConversationThread({
       if (fileInputRef.current) fileInputRef.current.value = "";
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to queue reply");
+      setError(e instanceof Error ? e.message : tr("Failed to queue reply", "Не удалось отправить ответ"));
     } finally {
       setBusy(false);
     }
@@ -72,14 +75,14 @@ export default function ConversationThread({
     <div>
       <PageHeader
         title={title}
-        subtitle={`Conversation · ${thread.channel}`}
+        subtitle={`${tr("Conversation", "Переписка")} · ${thread.channel}`}
         icon={<MessageSquare className="h-4.5 w-4.5" />}
         action={
           <Link
             href={`/${tenantSlug}/messages`}
             className="inline-flex items-center gap-1.5 rounded-field border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-sunken hover:text-ink"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to inbox
+            <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to inbox", "Ко всем сообщениям")}
           </Link>
         }
       />
@@ -90,7 +93,7 @@ export default function ConversationThread({
             href={`/${tenantSlug}/customers/${thread.customerId}`}
             className="text-brand-600 hover:underline"
           >
-            Open customer record →
+            {tr("Open customer record →", "Открыть карточку клиента →")}
           </Link>
         </div>
       )}
@@ -120,7 +123,7 @@ export default function ConversationThread({
                     )}
                   >
                     {formatDateTime(m.createdAt)}
-                    {outbound && m.status ? ` · ${m.status}` : ""}
+                    {outbound && m.status ? ` · ${statusLabel(m.status)}` : ""}
                   </div>
                 </div>
               </li>
@@ -135,7 +138,7 @@ export default function ConversationThread({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
-          placeholder={file ? "Add a caption… (optional)" : "Type a reply…"}
+          placeholder={file ? tr("Add a caption… (optional)", "Подпись к файлу… (необязательно)") : tr("Type a reply…", "Напишите ответ…")}
           className={TEXTAREA_CLS}
         />
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}
@@ -144,7 +147,7 @@ export default function ConversationThread({
             <Paperclip className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{file.name}</span>
             <span className="shrink-0 text-ink-3">
-              {(file.size / 1024).toFixed(0)} KB
+              {(file.size / 1024).toFixed(0)} {tr("KB", "КБ")}
             </span>
             <button
               type="button"
@@ -153,7 +156,7 @@ export default function ConversationThread({
                 if (fileInputRef.current) fileInputRef.current.value = "";
               }}
               className="ml-auto shrink-0 rounded p-0.5 hover:bg-line"
-              aria-label="Remove attachment"
+              aria-label={tr("Remove attachment", "Убрать файл")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -171,10 +174,10 @@ export default function ConversationThread({
             onClick={() => fileInputRef.current?.click()}
             disabled={busy}
           >
-            <Paperclip className="h-4 w-4" /> Attach
+            <Paperclip className="h-4 w-4" /> {tr("Attach", "Прикрепить")}
           </Button>
           <Button onClick={send} disabled={busy || (body.trim().length === 0 && !file)}>
-            {busy ? "Queuing…" : "Send reply"}
+            {busy ? tr("Queuing…", "Отправляем…") : tr("Send reply", "Отправить")}
           </Button>
         </div>
       </Card>

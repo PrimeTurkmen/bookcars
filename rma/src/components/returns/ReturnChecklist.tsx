@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTr } from "@/platform/i18n/client";
 import { saveReturnChecklist, sendReturnChecklist, type ReturnChecklist as CL } from "@/modules/rental/return-checklist";
 
 /**
@@ -11,10 +12,10 @@ import { saveReturnChecklist, sendReturnChecklist, type ReturnChecklist as CL } 
  * 2026-08-05; see modules/rental/return-checklist.ts.
  */
 type ItemKey = "fines" | "salik" | "parking";
-const AMOUNT_ITEMS: { key: ItemKey; label: string }[] = [
-  { key: "fines", label: "Fines" },
-  { key: "salik", label: "Salik" },
-  { key: "parking", label: "Parking" },
+const AMOUNT_ITEMS: { key: ItemKey; label: [string, string] }[] = [
+  { key: "fines", label: ["Fines", "Штрафы"] },
+  { key: "salik", label: ["Salik", "Salik"] },
+  { key: "parking", label: ["Parking", "Парковка"] },
 ];
 
 export default function ReturnChecklist({
@@ -26,10 +27,11 @@ export default function ReturnChecklist({
   rentalId: string;
   initial?: CL | null;
 }) {
+  const tr = useTr();
   const [open, setOpen] = useState(false);
   const [cl, setCl] = useState<CL>(initial ?? {});
   const [busy, setBusy] = useState<"save" | "send" | null>(null);
-  const [done, setDone] = useState<string>(initial?.sentAt ? "Sent" : "");
+  const [done, setDone] = useState<string>(initial?.sentAt ? tr("Sent", "Отправлено") : "");
 
   const set = (k: ItemKey, patch: Partial<{ checked: boolean; amount: number | null; note: string | null }>) =>
     setCl((c) => ({ ...c, [k]: { checked: false, ...c[k], ...patch } }));
@@ -38,19 +40,19 @@ export default function ReturnChecklist({
 
   async function save() {
     setBusy("save"); setDone("");
-    try { await saveReturnChecklist(tenantId, rentalId, cl); setDone("Saved"); }
-    catch { setDone("Error"); } finally { setBusy(null); }
+    try { await saveReturnChecklist(tenantId, rentalId, cl); setDone(tr("Saved", "Сохранено")); }
+    catch { setDone(tr("Error", "Ошибка")); } finally { setBusy(null); }
   }
   async function send() {
     setBusy("send"); setDone("");
-    try { await saveReturnChecklist(tenantId, rentalId, cl); const r = await sendReturnChecklist(tenantId, rentalId); setDone(`Sent (${r.sent})`); }
-    catch { setDone("Send failed"); } finally { setBusy(null); }
+    try { await saveReturnChecklist(tenantId, rentalId, cl); const r = await sendReturnChecklist(tenantId, rentalId); setDone(`${tr("Sent", "Отправлено")} (${r.sent})`); }
+    catch { setDone(tr("Send failed", "Не отправлено")); } finally { setBusy(null); }
   }
 
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="mt-2 w-full rounded-field border border-line px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-brand-300">
-        📋 Return checklist{done ? ` · ${done}` : ""}
+        📋 {tr("Return checklist", "Чек-лист возврата")}{done ? ` · ${done}` : ""}
       </button>
     );
   }
@@ -60,25 +62,25 @@ export default function ReturnChecklist({
       {AMOUNT_ITEMS.map(({ key, label }) => (
         <div key={key} className="flex items-center gap-2 py-1">
           <input type="checkbox" checked={cl[key]?.checked ?? false} onChange={(e) => set(key, { checked: e.target.checked })} />
-          <span className="w-16 text-ink">{label}</span>
+          <span className="w-16 text-ink">{tr(...label)}</span>
           <input type="number" placeholder="AED" value={cl[key]?.amount ?? ""} onChange={(e) => set(key, { amount: e.target.value ? Number(e.target.value) : null })}
             className="w-20 rounded border border-line px-1.5 py-0.5" />
-          <input type="text" placeholder="note" value={cl[key]?.note ?? ""} onChange={(e) => set(key, { note: e.target.value })}
+          <input type="text" placeholder={tr("note", "заметка")} value={cl[key]?.note ?? ""} onChange={(e) => set(key, { note: e.target.value })}
             className="min-w-0 flex-1 rounded border border-line px-1.5 py-0.5" />
         </div>
       ))}
       <div className="flex items-center gap-2 py-1">
         <input type="checkbox" checked={cl.defects?.checked ?? false} onChange={(e) => setDefects({ checked: e.target.checked })} />
-        <span className="w-16 text-ink">Defects</span>
-        <input type="text" placeholder="description" value={cl.defects?.note ?? ""} onChange={(e) => setDefects({ note: e.target.value })}
+        <span className="w-16 text-ink">{tr("Defects", "Дефекты")}</span>
+        <input type="text" placeholder={tr("description", "описание")} value={cl.defects?.note ?? ""} onChange={(e) => setDefects({ note: e.target.value })}
           className="min-w-0 flex-1 rounded border border-line px-1.5 py-0.5" />
       </div>
       <div className="mt-2 flex items-center gap-2">
         <button onClick={save} disabled={busy !== null} className="rounded-field border border-line px-3 py-1 font-medium text-ink-2">
-          {busy === "save" ? "…" : "Save"}
+          {busy === "save" ? "…" : tr("Save", "Сохранить")}
         </button>
         <button onClick={send} disabled={busy !== null} className="rounded-field bg-brand-600 px-3 py-1 font-medium text-white">
-          {busy === "send" ? "…" : "Send to owner"}
+          {busy === "send" ? "…" : tr("Send to owner", "Отправить ответственному")}
         </button>
         {done && <span className="text-ink-3">{done}</span>}
       </div>

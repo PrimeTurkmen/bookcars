@@ -12,8 +12,9 @@ import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
 import SetPasswordBanner from "@/components/layout/SetPasswordBanner";
 import { StaleActionReloader } from "@/components/system/StaleActionReloader";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
 import { getServerLang } from "@/platform/i18n/lang";
+import { LangProvider } from "@/platform/i18n/client";
 
 export default async function TenantLayout({
   children,
@@ -33,6 +34,8 @@ export default async function TenantLayout({
   const activeTenant = await getTenantBySlug(tenantSlug);
 
   // Suspended workspaces are blocked (except a platform-admin support session).
+  const lang = await getServerLang();
+  const ru = authText(lang);
   if (activeTenant && activeTenant.status === "suspended" && !activeTenant.impersonation) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-8 text-center">
@@ -96,9 +99,8 @@ export default async function TenantLayout({
   // impersonation: session.user.id there is the platform admin, not the
   // tenant member, so their own password status isn't relevant here.
   const showSetPasswordBanner = !impersonation && !(await hasPassword(session.user.id));
-  const lang = await getServerLang();
-
   return (
+    <LangProvider lang={lang}>
     <div className="flex min-h-dvh min-w-0 bg-canvas">
       <StaleActionReloader />
       <Sidebar
@@ -118,19 +120,24 @@ export default async function TenantLayout({
         {impersonation && (
           <div className="flex items-center justify-between gap-3 border-b-2 border-orange-600 bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
             <span>
-              ⚠ Acting as {activeTenant?.name} for support · {impersonation.scope} · {minsRemaining} min
-              remaining
+              {lang === "ru"
+                ? `⚠ Вы работаете от имени ${activeTenant?.name} (поддержка) · ${impersonation.scope} · осталось ${minsRemaining} мин`
+                : `⚠ Acting as ${activeTenant?.name} for support · ${impersonation.scope} · ${minsRemaining} min remaining`}
             </span>
             <form action={endSupportSession}>
               <button className="rounded bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-wide hover:bg-white/30">
-                Exit support session
+                {lang === "ru" ? "Выйти из режима поддержки" : "Exit support session"}
               </button>
             </form>
           </div>
         )}
         {isPreview && (
           <div className="border-b border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn">
-            <strong>Preview Mode</strong> — Data is synced from Bitrix / Kaiten. Editing is disabled until cutover.
+            {lang === "ru" ? (
+              <><strong>Режим просмотра</strong> — данные синхронизируются из Bitrix / Kaiten. Редактирование выключено до переключения.</>
+            ) : (
+              <><strong>Preview Mode</strong> — Data is synced from Bitrix / Kaiten. Editing is disabled until cutover.</>
+            )}
           </div>
         )}
         <Topbar tenantSlug={tenantSlug} lang={lang} />
@@ -139,6 +146,7 @@ export default async function TenantLayout({
         </main>
       </div>
     </div>
+    </LangProvider>
   );
 }
 

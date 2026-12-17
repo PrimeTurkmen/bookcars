@@ -11,28 +11,32 @@ import type { Lang } from "@/platform/i18n/dict";
 
 /** Human titles for the first path segment under /[tenantSlug]. */
 // RU titles — owner feedback 2026-07-23 (no EN/RU mix in the chrome).
-const SECTION_TITLES: Record<string, string> = {
-  "": "Overview",
-  rent: "Rent",
-  my: "My Day",
-  monitor: "Monitor",
-  board: "Lead board",
-  crm: "CRM",
-  deals: "Deals",
-  watchers: "Watchers",
-  pulse: "Pulse",
-  customers: "Customers",
-  messages: "Messages",
-  fleet: "Fleet",
-  rentals: "Rentals",
-  leases: "Leasing",
-  returns: "Returns",
-  collections: "Collections",
-  security: "Security queue",
-  tasks: "Tasks",
-  search: "Search",
-  settings: "Settings",
-  onboarding: "Rental onboarding",
+const SECTION_TITLES: Record<string, { en: string; ru: string }> = {
+  "": { en: "Overview", ru: "Обзор" },
+  rent: { en: "Rent", ru: "Аренда" },
+  my: { en: "My Day", ru: "Мой день" },
+  monitor: { en: "Monitor", ru: "Монитор" },
+  board: { en: "Lead board", ru: "Доска лидов" },
+  crm: { en: "CRM", ru: "Воронка" },
+  deals: { en: "Deals", ru: "Сделки" },
+  watchers: { en: "Watchers", ru: "Наблюдатели" },
+  pulse: { en: "Pulse", ru: "Пульс" },
+  customers: { en: "Customers", ru: "Клиенты" },
+  messages: { en: "Messages", ru: "Сообщения" },
+  fleet: { en: "Fleet", ru: "Автопарк" },
+  rentals: { en: "Rentals", ru: "Аренды" },
+  leases: { en: "Leasing", ru: "Лизинг" },
+  returns: { en: "Returns", ru: "Возвраты" },
+  operations: { en: "Rental operations", ru: "Контроль аренды" },
+  charges: { en: "Charges", ru: "Начисления" },
+  fines: { en: "Fines & Salik", ru: "Штрафы и Salik" },
+  contracts: { en: "Contracts", ru: "Договоры" },
+  collections: { en: "Collections", ru: "Взыскание" },
+  security: { en: "Security queue", ru: "Проверка безопасности" },
+  tasks: { en: "Tasks", ru: "Задачи" },
+  search: { en: "Search", ru: "Поиск" },
+  settings: { en: "Settings", ru: "Настройки" },
+  onboarding: { en: "Rental onboarding", ru: "Оформление аренды" },
 };
 
 export default function Topbar({ tenantSlug, lang = "ru" }: { tenantSlug: string; lang?: Lang }) {
@@ -40,9 +44,11 @@ export default function Topbar({ tenantSlug, lang = "ru" }: { tenantSlug: string
   const { data: session } = useSession();
 
   const rest = pathname.replace(`/${tenantSlug}`, "").split("/").filter(Boolean);
-  let title = SECTION_TITLES[rest[0] ?? ""] ?? "Overview";
-  if (rest[0] === "fleet" && rest[1] === "availability") title = "Availability calendar";
-  if (rest[0] === "onboarding" && rest[1] === "setup") title = "Workspace setup";
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
+  let title = (SECTION_TITLES[rest[0] ?? ""] ?? SECTION_TITLES[""])[lang];
+  if (rest[0] === "fleet" && rest[1] === "availability") title = tr("Availability calendar", "Календарь занятости");
+  if (rest[0] === "fleet" && rest[1] === "calendar") title = tr("Calendar", "Календарь");
+  if (rest[0] === "onboarding" && rest[1] === "setup") title = tr("Workspace setup", "Настройка рабочего пространства");
 
   const user = session?.user;
   const display = user?.name || user?.email || "";
@@ -62,7 +68,7 @@ export default function Topbar({ tenantSlug, lang = "ru" }: { tenantSlug: string
           className="flex h-11 w-11 items-center justify-center gap-2 rounded-field border border-line bg-surface px-2.5 text-sm text-ink-3 shadow-card transition-colors hover:border-brand-300 hover:text-ink-2 sm:w-56 sm:justify-start"
         >
           <Search className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden truncate sm:inline">Search: customers, plates…</span>
+          <span className="hidden truncate sm:inline">{tr("Search: customers, plates…", "Поиск: клиенты, номера…")}</span>
         </Link>
 
         {user && (
@@ -79,8 +85,8 @@ export default function Topbar({ tenantSlug, lang = "ru" }: { tenantSlug: string
             <button
               onClick={() => hostAgnosticSignOut()}
               className="flex h-11 w-11 items-center justify-center rounded-field text-ink-3 transition-colors hover:bg-sunken hover:text-ink"
-              title="Sign out"
-              aria-label="Sign out"
+              title={tr("Sign out", "Выйти")}
+              aria-label={tr("Sign out", "Выйти")}
             >
               <LogOut className="h-4 w-4" />
             </button>

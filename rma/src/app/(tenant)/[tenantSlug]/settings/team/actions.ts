@@ -10,7 +10,8 @@ import { user, tenantMember, auditEvent, company } from "@/platform/db/schema";
 import { requireTenantAdmin, requireAuth } from "@/platform/auth/authorization";
 import { sendEmail, appBaseUrl } from "@/platform/email/send";
 import { inviteEmail } from "@/platform/email/templates";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import { getServerLang } from "@/platform/i18n/lang";
 import { ASSIGNABLE_ROLES } from "./roles";
 
 // SPEC §6.1 — tenant team management. Every action re-checks tenant_admin
@@ -246,6 +247,7 @@ export async function resetMemberPassword(
   _prev: ResetPasswordState | null,
   formData: FormData
 ): Promise<ResetPasswordState> {
+  const ru = authText(await getServerLang());
   try {
     const t = await requireTenantAdmin(slug);
     const actorId = await requireAuth();

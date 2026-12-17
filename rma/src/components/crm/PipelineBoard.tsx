@@ -19,7 +19,8 @@ import { CreateDealModal } from "@/components/modals/CreateDealModal";
 import { EditDealModal } from "@/components/modals/EditDealModal";
 import { AlertTriangle, ChevronRight, Clock3, Plus, Search, Sparkles } from "lucide-react";
 import { cardAttention, daysSince, initials, rentalWindow, STALE_DAYS } from "./pipeline-utils";
-import type { DealStage } from "@/modules/crm/stages";
+import { localizeStageLabel, type DealStage } from "@/modules/crm/stages";
+import { useLang } from "@/platform/i18n/client";
 
 // Columns come from the tenant's data: the Bitrix detail funnel when present,
 // otherwise the native coarse funnel. Moves use the matching write path.
@@ -61,6 +62,7 @@ export function PipelineBoard({
   currentUserId?: string;
   defaultMine?: boolean;
 }) {
+  const lang = useLang();
   const [sel, setSel] = useState<string>(defaultMine ? "me" : "all");
   const [chips, setChips] = useState<DealOwnerChip[]>([]);
   useEffect(() => {
@@ -415,7 +417,7 @@ export function PipelineBoard({
       {errorToast}
 
       <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 md:hidden" aria-label="Pipeline stages">
-        {config.columns.map((col) => (
+        {config.columns.map((c) => ({ ...c, label: localizeStageLabel(c.label, lang) })).map((col) => (
           <button
             key={col.key}
             type="button"
@@ -442,7 +444,7 @@ export function PipelineBoard({
         </div>
       ) : (
         <div className="flex gap-2 overflow-x-auto pb-2 md:items-stretch">
-          {config.columns.map((col) => {
+          {config.columns.map((c) => ({ ...c, label: localizeStageLabel(c.label, lang) })).map((col) => {
             const stage = col.key;
             const st = board[stage] ?? emptyStage();
             const sum = summary[stage];

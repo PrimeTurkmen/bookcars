@@ -5,17 +5,18 @@ import Link from "next/link";
 import { Activity, ChevronDown } from "lucide-react";
 import { cx } from "@/components/ui";
 import type { VehiclePulse } from "@/modules/fleet/pulse-queries";
+import { useTr } from "@/platform/i18n/client";
 
 // "Пульс машины" — compact, collapsible demand strip for a single car. Shows
 // live demand count, last toucher + when, and the last customer line. Designed
 // to sit on the vehicle profile (or a calendar row) without stealing space:
 // one line collapsed, a small drill-down expanded.
 
-function fmtWhen(at: Date | string | null): string {
+function fmtWhen(at: Date | string | null, loc = "en-GB"): string {
   if (!at) return "—";
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString(loc, { day: "2-digit", month: "short" });
 }
 
 export function VehiclePulsePanel({
@@ -27,6 +28,7 @@ export function VehiclePulsePanel({
   tenantSlug: string;
   defaultOpen?: boolean;
 }) {
+  const tr = useTr();
   const [open, setOpen] = useState(defaultOpen);
   const hot = pulse.demandTotal > 0;
 
@@ -46,20 +48,20 @@ export function VehiclePulsePanel({
         >
           <Activity className="h-4 w-4" />
         </span>
-        <span className="text-xs font-semibold uppercase tracking-wider text-ink-2">Vehicle pulse</span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-ink-2">{tr("Vehicle pulse", "Спрос на машину")}</span>
         <span
           className={cx(
             "rounded-full px-2 py-0.5 text-[11px] font-semibold tnum",
             hot ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-3"
           )}
-          title="Active deals for this vehicle (direct + by make/model)"
+          title={tr("Active deals for this vehicle (direct + by make/model)", "Активные сделки по этой машине (напрямую и по марке/модели)")}
         >
-          {pulse.demandTotal} {pulse.demandTotal === 1 ? "request" : "requests"}
+          {pulse.demandTotal} {tr(pulse.demandTotal === 1 ? "request" : "requests", "заявок")}
         </span>
 
         {!open && pulse.lastToucher && (
           <span className="ml-auto hidden truncate text-xs text-ink-3 sm:block">
-            {pulse.lastToucher.name ?? "—"} · {fmtWhen(pulse.lastToucher.at)}
+            {pulse.lastToucher.name ?? "—"} · {fmtWhen(pulse.lastToucher.at, tr("en-GB", "ru-RU"))}
           </span>
         )}
         <ChevronDown
@@ -74,29 +76,29 @@ export function VehiclePulsePanel({
       {open && (
         <div className="border-t border-line-soft px-4 py-3">
           {pulse.demandTotal === 0 ? (
-            <p className="text-xs text-ink-3">No active demand for this vehicle in the last 90 days.</p>
+            <p className="text-xs text-ink-3">{tr("No active demand for this vehicle in the last 90 days.", "За последние 90 дней заявок на эту машину нет.")}</p>
           ) : (
             <>
               <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
                 <div>
-                  <dt className="text-ink-3">Direct</dt>
-                  <dd className="font-semibold text-ink tnum" title="Deals with this vehicle attached">
+                  <dt className="text-ink-3">{tr("Direct", "Напрямую")}</dt>
+                  <dd className="font-semibold text-ink tnum" title={tr("Deals with this vehicle attached", "Сделки с этой машиной")}>
                     {pulse.demandDirect}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-ink-3">By make/model</dt>
+                  <dt className="text-ink-3">{tr("By make/model", "По марке/модели")}</dt>
                   <dd className="font-semibold text-ink tnum">{pulse.demandBrand}</dd>
                 </div>
                 <div>
-                  <dt className="text-ink-3">Last touch</dt>
+                  <dt className="text-ink-3">{tr("Last touch", "Последний контакт")}</dt>
                   <dd className="font-medium text-ink">
                     {pulse.lastToucher?.name ?? "—"}
-                    <span className="text-ink-3"> · {fmtWhen(pulse.lastToucher?.at ?? null)}</span>
+                    <span className="text-ink-3"> · {fmtWhen(pulse.lastToucher?.at ?? null, tr("en-GB", "ru-RU"))}</span>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-ink-3">Last customer line</dt>
+                  <dt className="text-ink-3">{tr("Last customer line", "Последнее сообщение клиента")}</dt>
                   <dd className="truncate font-medium text-ink" title={pulse.lastLine ?? undefined}>
                     {pulse.lastLine ?? "—"}
                   </dd>
@@ -113,7 +115,7 @@ export function VehiclePulsePanel({
                       <span className="truncate text-ink">{d.headline}</span>
                       <span className="shrink-0 text-ink-3">
                         {d.owner ?? "—"}
-                        {d.days != null && <span className="tnum"> · {d.days}d</span>}
+                        {d.days != null && <span className="tnum"> · {d.days}{tr("d", " дн.")}</span>}
                       </span>
                     </Link>
                   </li>

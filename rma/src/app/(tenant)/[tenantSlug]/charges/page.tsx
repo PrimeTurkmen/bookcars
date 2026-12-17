@@ -5,6 +5,7 @@ import { getTenantBySlug } from "@/platform/auth/tenant";
 import { getChargeVehicles, getRentalCharges } from "@/modules/rental-charges/queries";
 import { ChargesBoard } from "@/components/rental/ChargesBoard";
 import { PageHeader } from "@/components/ui";
+import { getServerTr } from "@/platform/i18n/lang";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,6 @@ export default async function ChargesPage({ params }: { params: Promise<{ tenant
   if (!tenant) notFound();
   if (!tenant.modules.includes("rentals")) redirect(`/${tenantSlug}`);
   const [charges, vehicles] = await Promise.all([getRentalCharges(tenant.id), getChargeVehicles(tenant.id)]);
-  return <main className="p-6"><PageHeader title="Fines & Salik" subtitle="Assigned by car and event time · separate payments · late charges stay with the responsible renter" icon={<Receipt className="h-4.5 w-4.5" />} /><ChargesBoard tenantId={tenant.id} tenantSlug={tenantSlug} charges={charges} vehicles={vehicles} /></main>;
+  const tr = await getServerTr();
+  return <main className="p-6"><PageHeader title={tr("Fines & Salik", "Начисления: штрафы и Salik")} subtitle={tr("Assigned by car and event time · separate payments · late charges stay with the responsible renter", "Относятся к клиенту по машине и времени события · оплачиваются отдельно · поздние начисления остаются за тем, у кого была машина")} icon={<Receipt className="h-4.5 w-4.5" />} /><ChargesBoard tenantId={tenant.id} tenantSlug={tenantSlug} charges={charges} vehicles={vehicles} /></main>;
 }

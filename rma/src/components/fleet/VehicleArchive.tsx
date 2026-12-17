@@ -26,10 +26,9 @@ import {
   History,
   ArrowLeftRight,
 } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import type { Lang } from "@/platform/i18n/dict";
 import { fmtPeriod, isCancelled, toDate, typeMeta } from "./vehicle-timeline-ui";
-
-const t = ru.vehicleCalendar;
 
 const TYPE_ICON: Record<VehicleTimelineEventType, ReactNode> = {
   rental: <Car className="h-3.5 w-3.5" />,
@@ -53,8 +52,8 @@ function dayKey(d: Date): string {
   ).padStart(2, "0")}`;
 }
 
-function dayHeading(d: Date): string {
-  return d.toLocaleDateString("en-GB", {
+function dayHeading(d: Date, lang: Lang): string {
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -65,10 +64,13 @@ function dayHeading(d: Date): string {
 export function VehicleArchive({
   events,
   tenantSlug,
+  lang,
 }: {
   events: VehicleTimelineEvent[];
   tenantSlug: string;
+  lang: Lang;
 }) {
+  const t = authText(lang).vehicleCalendar;
   // Newest first, then grouped by calendar day preserving that order.
   const rows = events
     .map((event) => ({ event, start: toDate(event.startsAt) }))
@@ -107,11 +109,11 @@ export function VehicleArchive({
           {groups.map((group) => (
             <li key={group.key} className="mb-4 last:mb-0">
               <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
-                {dayHeading(group.day)}
+                {dayHeading(group.day, lang)}
               </h3>
               <ul className="space-y-1.5 border-l border-line-soft pl-3">
                 {group.items.map(({ event, start }) => {
-                  const meta = typeMeta(event.type);
+                  const meta = typeMeta(event.type, lang);
                   const cancelled = isCancelled(event.status);
                   const end = toDate(event.endsAt);
                   return (
@@ -151,7 +153,7 @@ export function VehicleArchive({
                         )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px] text-ink-3">
-                        <span className="tnum">{fmtPeriod(start, end)}</span>
+                        <span className="tnum">{fmtPeriod(start, end, lang)}</span>
                         {event.rentalId && (
                           <Link
                             href={`/${tenantSlug}/rentals/${event.rentalId}`}

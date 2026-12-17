@@ -35,6 +35,7 @@ export default async function FleetAvailabilityPage({
   if (!session?.user?.id) redirect("/login");
 
   const lang = await getServerLang();
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
   const { tenantSlug } = await params;
   const t = await getTenantBySlug(tenantSlug);
   if (!t) notFound();
@@ -65,11 +66,11 @@ export default async function FleetAvailabilityPage({
   return (
     <main className="min-w-0 p-3 sm:p-6">
       <PageHeader
-        title={isRent ? `${t.name} — Rentals` : "TAKE Auto — Fleet"}
+        title={isRent ? `${t.name} — ${tr("Rentals", "Календарь")}` : "TAKE Auto — Fleet"}
         subtitle={
           isRent
-            ? "Fleet calendar & today's returns"
-            : "Fleet board & today's returns"
+            ? tr("Fleet calendar & today's returns", "Занятость машин и возвраты на сегодня")
+            : tr("Fleet board & today's returns", "Занятость машин и возвраты на сегодня")
         }
         icon={<CalendarRange className="h-4.5 w-4.5" />}
         action={
@@ -78,13 +79,13 @@ export default async function FleetAvailabilityPage({
               href={`/${tenantSlug}/fleet/availability`}
               className={`flex min-h-11 items-center px-4 py-2 transition-colors ${boardMode ? "bg-brand-600 text-white" : "bg-surface text-ink-2 hover:bg-sunken"}`}
             >
-              Board
+              {tr("Board", "Доска")}
             </Link>
             <Link
               href={`/${tenantSlug}/fleet/availability?view=month`}
               className={`flex min-h-11 items-center px-4 py-2 transition-colors ${!boardMode ? "bg-brand-600 text-white" : "bg-surface text-ink-2 hover:bg-sunken"}`}
             >
-              Month
+              {tr("Month", "Месяц")}
             </Link>
           </div>
         }
@@ -93,12 +94,12 @@ export default async function FleetAvailabilityPage({
       {/* Returns-Today strip — the operational centerpiece, on live data. */}
       <div className="mb-5 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-          <RotateCcw className="h-4 w-4 text-brand-600" /> Returns today
+          <RotateCcw className="h-4 w-4 text-brand-600" /> {tr("Returns today", "Возвраты сегодня")}
           <span className="ml-1 rounded-full bg-brand-600/10 px-2 py-0.5 text-brand-700 tnum">{returningToday.length}</span>
         </span>
         {overdue.length > 0 && (
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600">
-            <AlertTriangle className="h-4 w-4" /> Overdue
+            <AlertTriangle className="h-4 w-4" /> {tr("Overdue", "Просрочено")}
             <span className="ml-1 rounded-full bg-red-500/10 px-2 py-0.5 tnum">{overdue.length}</span>
           </span>
         )}
@@ -106,7 +107,7 @@ export default async function FleetAvailabilityPage({
         <div className="flex flex-wrap items-center gap-2">
           {returningToday.slice(0, 5).map((r) => (
             <span key={r.rental.id} className="rounded-field border border-line bg-sunken px-2 py-0.5 text-xs text-ink-2">
-              {[r.vehicleMake, r.vehicleModel].filter(Boolean).join(" ") || r.vehiclePlate || "car"}
+              {[r.vehicleMake, r.vehicleModel].filter(Boolean).join(" ") || r.vehiclePlate || tr("car", "машина")}
               {r.customerName ? ` · ${r.customerName}` : ""}
             </span>
           ))}
@@ -115,7 +116,7 @@ export default async function FleetAvailabilityPage({
           href={`/${tenantSlug}/returns`}
           className="ml-auto flex min-h-11 items-center rounded-field bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
         >
-          Open returns
+          {tr("Open returns", "Открыть возвраты")}
         </Link>
       </div>
 

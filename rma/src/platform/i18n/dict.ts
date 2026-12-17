@@ -6,7 +6,8 @@
  */
 export type Lang = "ru" | "en";
 export const LANGS: Lang[] = ["ru", "en"];
-export const DEFAULT_LANG: Lang = "en";
+/** RMA staff work in Russian; English stays one click away in the switcher. */
+export const DEFAULT_LANG: Lang = "ru";
 /** Cookie name for the per-browser language — client-safe (used by the switcher). */
 export const LANG_COOKIE = "lang";
 

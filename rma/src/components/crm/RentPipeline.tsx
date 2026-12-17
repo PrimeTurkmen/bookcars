@@ -10,11 +10,14 @@ export function RentPipeline({
   board,
   tenantSlug,
   activeAssignee,
+  lang = "ru",
 }: {
   board: RentBoard;
   tenantSlug: string;
   activeAssignee: string | null;
+  lang?: "ru" | "en";
 }) {
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
   const base = `/${tenantSlug}/rent`;
   const chip = (label: string, value: string | null) => {
     const active = (value ?? null) === (activeAssignee ?? null);
@@ -36,14 +39,14 @@ export function RentPipeline({
   return (
     <main className="min-h-screen p-6">
       <PageHeader
-        title="Rent — funnels"
-        subtitle="Cardiwan + EasyRent, each with its own Bitrix funnel"
+        title={tr("Rent — funnels", "Аренда — воронки")}
+        subtitle={tr("Cardiwan + EasyRent, each with its own Bitrix funnel", "Cardiwan и EasyRent, у каждой своя воронка Bitrix")}
         icon={<GitFork className="h-4.5 w-4.5" />}
       />
 
       {/* Person filter — scopes every funnel at once. */}
       <div className="mb-6 flex flex-wrap gap-1 rounded-field border border-line bg-surface p-0.5">
-        {chip("All", null)}
+        {chip(tr("All", "Все"), null)}
         {board.people.map((p) => chip(p, p))}
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getLeadsPaginated } from "@/modules/crm/queries";
+import { useTr } from "@/platform/i18n/client";
 
 type Option = { id: string; label: string };
 
@@ -9,13 +10,14 @@ export function LeadSearch({
   tenantId,
   value,
   onChange,
-  placeholder = "Search leads…",
+  placeholder,
 }: {
   tenantId: string;
   value: string;
   onChange: (id: string, name: string) => void;
   placeholder?: string;
 }) {
+  const tr = useTr();
   const [input, setInput] = useState("");
   const [options, setOptions] = useState<Option[]>([]);
   const [open, setOpen] = useState(false);
@@ -71,7 +73,7 @@ export function LeadSearch({
         <input
           type="text"
           className="w-full rounded-field border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand-400"
-          placeholder={value && selectedLabel ? selectedLabel : placeholder}
+          placeholder={value && selectedLabel ? selectedLabel : placeholder ?? tr("Search leads…", "Поиск заявок…")}
           value={input}
           onChange={(e) => { setInput(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}

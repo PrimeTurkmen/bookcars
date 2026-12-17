@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui";
 import { Siren } from "lucide-react";
 import { FinesBoard } from "@/components/fleet/FinesBoard";
 import { parsePlate } from "@/lib/plates";
+import { getServerTr } from "@/platform/i18n/lang";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function TenantFinesPage({
   const t = await getTenantBySlug(tenantSlug);
   if (!t) notFound();
   if (!t.modules.includes("fleet")) redirect(`/${tenantSlug}`);
+  const tr = await getServerTr();
 
   // Shared fleet lives in fleet-home — same pattern as Returns.
   const home = await requireFleetHomeTenantId();
@@ -44,8 +46,8 @@ export default async function TenantFinesPage({
   return (
     <main className="p-6">
       <PageHeader
-        title="Fines & Salik"
-        subtitle="RTA payable-fines lookup per car · use Charges for assignment, payments and Salik"
+        title={tr("Fines & Salik", "Штрафы и Salik")}
+        subtitle={tr("RTA payable-fines lookup per car · use Charges for assignment, payments and Salik", "Проверка штрафов RTA по машине · назначение, оплата и Salik — в разделе «Начисления»")}
         icon={<Siren className="h-4.5 w-4.5" />}
       />
       <FinesBoard tenantId={t.id} vehicles={rows} />

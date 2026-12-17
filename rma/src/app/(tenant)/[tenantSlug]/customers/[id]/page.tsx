@@ -19,8 +19,19 @@ import { BackLink } from "@/components/ui/BackLink";
 import { recordHref, safeReturnHref } from "@/lib/return-navigation";
 import { DocumentPanel } from "@/components/documents/DocumentPanel";
 import { BookingProposalPanel } from "@/components/crm/BookingProposalPanel";
+import { getServerTr } from "@/platform/i18n/lang";
 
 const money = (n: number | null | undefined) => `${(n ?? 0).toLocaleString()} AED`;
+
+const STATUS_RU: Record<string, string> = {
+  reserved: "бронь",
+  active: "активна",
+  returned: "возвращена",
+  completed: "завершена",
+  cancelled: "отменена",
+  draft: "черновик",
+  defaulted: "просрочка",
+};
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   reserved: "warning",
@@ -41,6 +52,7 @@ export default async function CustomerDetailPage({
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  const tr = await getServerTr();
   const { tenantSlug, id } = await params;
   const { returnTo } = await searchParams;
   const profileHref = recordHref(`/${tenantSlug}/customers/${id}`, safeReturnHref(returnTo ?? null, `/${tenantSlug}/customers`));
@@ -60,7 +72,7 @@ export default async function CustomerDetailPage({
 
   return (
     <main className="p-6">
-      <BackLink href={`/${tenantSlug}/customers`}>Back to customers</BackLink>
+      <BackLink href={`/${tenantSlug}/customers`}>{tr("Back to customers", "К списку клиентов")}</BackLink>
 
       <Card className="mt-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -72,23 +84,23 @@ export default async function CustomerDetailPage({
           }} />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
-          <Field label="Phone" value={c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{c.phone}</a> : "—"} />
+          <Field label={tr("Phone", "Телефон")} value={c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{c.phone}</a> : "—"} />
           <Field label="Email" value={c.email ? <a href={`mailto:${c.email}`} className="hover:underline">{c.email}</a> : "—"} />
-          <Field label="Division" value={c.division} />
-          <Field label="Source" value={c.source ?? "—"} />
-          <Field label="Notes" value={c.notes ?? "—"} />
+          <Field label={tr("Division", "Направление")} value={c.division === "rent" ? tr("rent", "аренда") : c.division === "lease" ? tr("lease", "лизинг") : c.division} />
+          <Field label={tr("Source", "Источник")} value={c.source === "walk_in" ? tr("walk_in", "пришёл в офис") : c.source ?? "—"} />
+          <Field label={tr("Notes", "Заметки")} value={c.notes ?? "—"} />
           <Field label="Emirates ID" value={c.emiratesId ?? "—"} />
-          <Field label="Passport" value={c.passportNumber ?? "—"} />
-          <Field label="Driving licence" value={c.driverLicenseNumber ?? "—"} />
-          <Field label="Licence expiry" value={c.driverLicenseExpiry ?? "—"} />
-          <Field label="Nationality" value={c.nationality ?? "—"} />
-          <Field label="Documents reviewed" value={c.documentsReviewedAt ? new Date(c.documentsReviewedAt).toLocaleString() : "Pending review"} />
+          <Field label={tr("Passport", "Паспорт")} value={c.passportNumber ?? "—"} />
+          <Field label={tr("Driving licence", "Водительские права")} value={c.driverLicenseNumber ?? "—"} />
+          <Field label={tr("Licence expiry", "Права — срок действия")} value={c.driverLicenseExpiry ?? "—"} />
+          <Field label={tr("Nationality", "Гражданство")} value={c.nationality ?? "—"} />
+          <Field label={tr("Documents reviewed", "Документы проверены")} value={c.documentsReviewedAt ? new Date(c.documentsReviewedAt).toLocaleString() : tr("Pending review", "Ждут проверки")} />
         </div>
       </Card>
 
       {t.modules.includes("rentals") && (
         <Card className="mt-6 p-5">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">Next step · book a car</h2>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-2">{tr("Next step · book a car", "Следующий шаг · бронь машины")}</h2>
           <BookingProposalPanel tenantId={t.id} tenantSlug={tenantSlug} actorId={session.user.id} customerId={id} customerName={c.name} documentsReviewed={Boolean(c.documentsReviewedAt)} />
         </Card>
       )}
@@ -100,17 +112,17 @@ export default async function CustomerDetailPage({
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
         <div>
           <Card className="overflow-hidden">
-            <CardHeader title="Rental contracts" count={rentals.length} />
+            <CardHeader title={tr("Rental contracts", "Аренды")} count={rentals.length} />
             {rentals.length === 0 ? (
-              <p className="p-4 text-sm text-ink-3">No rental contracts.</p>
+              <p className="p-4 text-sm text-ink-3">{tr("No rental contracts.", "Аренд нет.")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <TH>Vehicle</TH>
-                    <TH>Dates</TH>
-                    <TH>Status</TH>
-                    <TH className="text-right">Balance</TH>
+                    <TH>{tr("Vehicle", "Машина")}</TH>
+                    <TH>{tr("Dates", "Даты")}</TH>
+                    <TH>{tr("Status", "Статус")}</TH>
+                    <TH className="text-right">{tr("Balance", "Долг")}</TH>
                   </tr>
                 </thead>
                 <tbody>
@@ -130,7 +142,7 @@ export default async function CustomerDetailPage({
                         {new Date(r.rental.returnDate).toLocaleDateString()}
                       </TD>
                       <TD>
-                        <Badge tone={STATUS_TONE[r.rental.status] ?? "neutral"}>{r.rental.status}</Badge>
+                        <Badge tone={STATUS_TONE[r.rental.status] ?? "neutral"}>{tr(r.rental.status, STATUS_RU[r.rental.status] ?? r.rental.status)}</Badge>
                       </TD>
                       <TD
                         className={`whitespace-nowrap text-right font-medium tnum ${r.rental.balanceDue > 0 ? "text-danger" : "text-success"}`}
@@ -145,17 +157,17 @@ export default async function CustomerDetailPage({
           </Card>
 
           <Card className="mt-6 overflow-hidden">
-            <CardHeader title="Lease contracts" count={leases.length} />
+            <CardHeader title={tr("Lease contracts", "Договоры лизинга")} count={leases.length} />
             {leases.length === 0 ? (
-              <p className="p-4 text-sm text-ink-3">No lease contracts.</p>
+              <p className="p-4 text-sm text-ink-3">{tr("No lease contracts.", "Договоров лизинга нет.")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <TH>Vehicle</TH>
-                    <TH>Ref</TH>
-                    <TH>Status</TH>
-                    <TH className="text-right">Balance</TH>
+                    <TH>{tr("Vehicle", "Машина")}</TH>
+                    <TH>{tr("Ref", "Номер")}</TH>
+                    <TH>{tr("Status", "Статус")}</TH>
+                    <TH className="text-right">{tr("Balance", "Долг")}</TH>
                   </tr>
                 </thead>
                 <tbody>
@@ -171,7 +183,7 @@ export default async function CustomerDetailPage({
                       </TD>
                       <TD>{l.lease.contractRef}</TD>
                       <TD>
-                        <Badge tone={STATUS_TONE[l.lease.status] ?? "neutral"}>{l.lease.status}</Badge>
+                        <Badge tone={STATUS_TONE[l.lease.status] ?? "neutral"}>{tr(l.lease.status, STATUS_RU[l.lease.status] ?? l.lease.status)}</Badge>
                       </TD>
                       <TD
                         className={`whitespace-nowrap text-right font-medium tnum ${l.lease.balanceDue > 0 ? "text-danger" : "text-success"}`}

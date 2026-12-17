@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { createRentalFromQuote } from "@/modules/rental/actions";
 import { getRentalQuote, type RentalQuoteResult } from "@/modules/rental/queries";
-import { BOOKING_BASIS, BOOKING_BASIS_LABEL, type BookingBasis } from "@/modules/rental/booking";
-import { defaultDeposit, type CustomerType } from "@/modules/rental/pricing";
+import { BOOKING_BASIS, type BookingBasis } from "@/modules/rental/booking";
+import { defaultDeposit, rentalPricingDays, type CustomerType } from "@/modules/rental/pricing";
 import { CustomerSearch } from "@/components/ui/CustomerSearch";
 import { CreateCustomerModal } from "@/components/modals/CreateCustomerModal";
 import { Button, Input, Select, Label, Textarea, cx } from "@/components/ui";
 import { Modal, ModalFooter, ModalError, ModalCancel } from "@/components/ui/Modal";
 import { formatCurrency } from "@/lib/format";
+import { useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 
 type QuoteState =
   | { status: "idle" }
@@ -52,6 +54,13 @@ export function CreateRentalModal({
   onClose: () => void;
   onCreated?: (rentalId?: string) => void;
 }) {
+  const tr = useTr();
+  const basisLabel: Record<BookingBasis, string> = {
+    booked: tr("Booked", "Бронь"),
+    booked_by_payment: tr("Booked by payment", "Бронь по оплате"),
+    booked_by_documents: tr("Booked by documents", "Бронь по документам"),
+    repeat_client: tr("Repeat client", "Постоянный клиент"),
+  };
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +80,8 @@ export function CreateRentalModal({
   const [customerType, setCustomerType] = useState<CustomerType>("tourist");
   const [bookingBasis, setBookingBasis] = useState<BookingBasis>(initialBookingBasis);
   const [dailyRate, setDailyRate] = useState("");
+  // One agreed price for the whole period (e.g. 8,500 for a month). Empty = priced from the daily rate.
+  const [periodPrice, setPeriodPrice] = useState("");
   const [deposit, setDeposit] = useState("");
   // When launched pre-seeded (vehicle + dates from a deal), the mount effect
   // immediately prices — so the quote starts in "loading", not "idle".
@@ -87,6 +98,7 @@ export function CreateRentalModal({
   const [prevQuoteKey, setPrevQuoteKey] = useState(quoteKey);
   if (prevQuoteKey !== quoteKey) {
     setPrevQuoteKey(quoteKey);
+    setPeriodPrice("");
     setQuote(!vehicleId || !startDate || !returnDate ? { status: "idle" } : { status: "loading" });
     setDailyRate("");
     setDeposit("");
@@ -114,13 +126,13 @@ export function CreateRentalModal({
             setDailyRate(String(res.quote.dailyRate));
             setDeposit(String(defaultDeposit(customerType, res.quote.deposit)));
           } else {
-            setQuote({ status: "none", error: res.error });
+            setQuote({ status: "none", error: serverMessage(tr, res.error) });
             setDeposit(String(defaultDeposit(customerType)));
           }
         })
         .catch(() => {
           if (!cancelled) {
-            setQuote({ status: "none", error: "Could not fetch a quote" });
+            setQuote({ status: "none", error: tr("Could not fetch a quote", "Не удалось рассчитать цену") });
             setDeposit(String(defaultDeposit(customerType)));
           }
         });
@@ -129,6 +141,7 @@ export function CreateRentalModal({
       cancelled = true;
       clearTimeout(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tr only changes with the language
   }, [tenantId, vehicleId, startDate, returnDate, channel, customerType]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -156,18 +169,19 @@ export function CreateRentalModal({
           notes: String(fd.get("notes") || ""),
           dailyMileageLimitKm: Number(fd.get("dailyMileageLimitKm")) || undefined,
           manualDailyRate: Number(dailyRate || 0),
+          manualPeriodPrice: periodPrice !== "" && !ownerUse ? Number(periodPrice) : undefined,
           manualDeposit: Number(deposit || 0),
         },
         tenantSlug
       );
       if (!res.ok) {
-        setError(res.error);
+        setError(serverMessage(tr, res.error));
         return;
       }
       onCreated?.(res.rental.id);
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Failed to create rental");
+      setError(err instanceof Error && err.message ? err.message : tr("Failed to create rental", "Не удалось создать аренду"));
     } finally {
       setSubmitting(false);
     }
@@ -176,28 +190,32 @@ export function CreateRentalModal({
   const quoteDays = quote.status === "ok"
     ? quote.quote.days
     : Math.max(1, Math.ceil((new Date(returnDate).getTime() - new Date(startDate).getTime()) / 86_400_000) || 1);
-  const rentalSubtotal = quote.status === "ok" && dailyRate === String(quote.quote.dailyRate)
-    ? quote.quote.subtotal
-    : Number(dailyRate || 0) * quoteDays;
-  const confirmTotal = rentalSubtotal + Number(deposit || 0);
   const ownerUse = customerType === "owner";
+  const rentalSubtotal = periodPrice !== "" && !ownerUse
+    ? Number(periodPrice)
+    : quote.status === "ok" && dailyRate === String(quote.quote.dailyRate)
+      ? quote.quote.subtotal
+      : Number(dailyRate || 0) * rentalPricingDays(quoteDays);
+  const confirmTotal = rentalSubtotal + Number(deposit || 0);
+  const periodPriceValid = periodPrice === "" || ownerUse || (Number.isInteger(Number(periodPrice)) && Number(periodPrice) > 0);
   const canSubmit =
+    periodPriceValid &&
     (quote.status === "ok" || quote.status === "none") &&
     Number.isInteger(Number(dailyRate)) && (ownerUse ? Number(dailyRate) === 0 : Number(dailyRate) > 0) &&
     deposit !== "" && Number.isInteger(Number(deposit)) && Number(deposit) >= 0;
 
   return (
     <>
-    <Modal title="New booking" onClose={onClose} busy={submitting} protectChanges width="lg">
+    <Modal title={tr("New booking", "Новая бронь")} onClose={onClose} busy={submitting} protectChanges width="lg">
       {error && <ModalError>{error}</ModalError>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
-              <Label>Customer *</Label>
+              <Label>{tr("Customer *", "Клиент *")}</Label>
               <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setShowCustomerModal(true)}>
-                + New customer
+                {tr("+ New customer", "+ Новый клиент")}
               </button>
             </div>
             <CustomerSearch
@@ -205,12 +223,12 @@ export function CreateRentalModal({
               tenantId={tenantId}
               value={customerId}
               onChange={(id, name) => { setCustomerId(id); setCustomerName(name); }}
-              placeholder="Search customers…"
+              placeholder={tr("Search customers…", "Поиск клиента…")}
               initialValue={customerName}
             />
           </div>
           <div>
-            <Label>Vehicle *</Label>
+            <Label>{tr("Vehicle *", "Машина *")}</Label>
             <Select
               name="vehicleId"
               required
@@ -218,7 +236,7 @@ export function CreateRentalModal({
               value={vehicleId}
               onChange={(e) => setVehicleId(e.target.value)}
             >
-              <option value="">Select vehicle...</option>
+              <option value="">{tr("Select vehicle...", "Выберите машину...")}</option>
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.plate} — {v.make} {v.model}
@@ -231,7 +249,7 @@ export function CreateRentalModal({
         {/* Two per row: four columns squeeze the date inputs until the year is cut off on a 13-inch screen. */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label>Start date *</Label>
+            <Label>{tr("Start date *", "Дата начала *")}</Label>
             <Input
               name="startDate"
               type="date"
@@ -242,7 +260,7 @@ export function CreateRentalModal({
             />
           </div>
           <div>
-            <Label>Return date *</Label>
+            <Label>{tr("Return date *", "Дата возврата *")}</Label>
             <Input
               name="returnDate"
               type="date"
@@ -255,11 +273,11 @@ export function CreateRentalModal({
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <Label>Handover time *</Label>
+            <Label>{tr("Handover time *", "Время выдачи *")}</Label>
             <Input name="handoverTime" type="time" required className="w-full" value={handoverTime} onChange={(e) => setHandoverTime(e.target.value)} />
           </div>
           <div>
-            <Label>Channel *</Label>
+            <Label>{tr("Channel *", "Канал *")}</Label>
             <Select
               name="channel"
               required
@@ -272,7 +290,7 @@ export function CreateRentalModal({
             </Select>
           </div>
           <div>
-            <Label>Renter *</Label>
+            <Label>{tr("Renter *", "Арендатор *")}</Label>
             <Select
               name="customerType"
               required
@@ -280,9 +298,9 @@ export function CreateRentalModal({
               value={customerType}
               onChange={(e) => setCustomerType(["tourist", "resident", "owner"].includes(e.target.value) ? e.target.value as CustomerType : "tourist")}
             >
-              <option value="tourist">Tourist</option>
-              <option value="resident">Local / UAE resident</option>
-              <option value="owner">Owner / internal use</option>
+              <option value="tourist">{tr("Tourist", "Турист")}</option>
+              <option value="resident">{tr("Local / UAE resident", "Резидент ОАЭ")}</option>
+              <option value="owner">{tr("Owner / internal use", "Владелец / для себя")}</option>
             </Select>
           </div>
         </div>
@@ -297,62 +315,81 @@ export function CreateRentalModal({
                 : "border-line bg-sunken/50"
           )}
         >
-          {quote.status === "idle" && <span className="text-ink-3">Pick a vehicle and dates to see the live quote.</span>}
-          {quote.status === "loading" && <span className="text-ink-3">Quoting…</span>}
-          {quote.status === "none" && !ownerUse && <div className="font-medium text-ink">{quote.error}. Enter a custom daily rate.</div>}
-          {ownerUse && <div className="font-medium text-ink">Owner / internal use — no daily rate or deposit.</div>}
+          {quote.status === "idle" && <span className="text-ink-3">{tr("Pick a vehicle and dates to see the live quote.", "Выберите машину и даты — появится цена.")}</span>}
+          {quote.status === "loading" && <span className="text-ink-3">{tr("Quoting…", "Считаем цену…")}</span>}
+          {quote.status === "none" && !ownerUse && <div className="font-medium text-ink">{quote.error}. {tr("Enter a custom daily rate.", "Введите цену за день вручную.")}</div>}
+          {ownerUse && <div className="font-medium text-ink">{tr("Owner / internal use — no daily rate or deposit.", "Владелец / для себя — без цены за день и депозита.")}</div>}
           {(quote.status === "ok" || quote.status === "none") && (
             <>
-              {!ownerUse && <div className="grid grid-cols-2 gap-3">
+              {!ownerUse && <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <Label>Daily rate (AED) *</Label>
-                  <Input name="dailyRate" type="number" min={1} step={1} required className="w-full" placeholder="0" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} />
+                  <Label>{tr("Per day (AED)", "За день (AED)")}</Label>
+                  <Input name="dailyRate" data-qa="daily-rate" type="number" min={1} step={1} required className="w-full" placeholder="0" value={dailyRate} onChange={(e) => { setDailyRate(e.target.value); setPeriodPrice(""); }} />
                 </div>
                 <div>
-                  <Label>Deposit (AED) *</Label>
+                  <Label>{tr("Whole period (AED)", "За весь срок (AED)")}</Label>
+                  <Input
+                    name="periodPrice"
+                    data-qa="period-price"
+                    type="number"
+                    min={1}
+                    step={1}
+                    className="w-full"
+                    placeholder="0"
+                    value={periodPrice !== "" ? periodPrice : rentalSubtotal > 0 ? String(rentalSubtotal) : ""}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setPeriodPrice(value);
+                      const amount = Number(value);
+                      if (Number.isInteger(amount) && amount > 0) setDailyRate(String(Math.max(1, Math.round(amount / rentalPricingDays(quoteDays)))));
+                    }}
+                  />
+                </div>
+                <div>
+                  <Label>{tr("Deposit (AED) *", "Депозит (AED) *")}</Label>
                   <Input name="deposit" type="number" min={0} step={1} required className="w-full" placeholder="0" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
                 </div>
               </div>}
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="text-ink-2 tnum">Rent {formatCurrency(rentalSubtotal)} ({quoteDays} day{quoteDays === 1 ? "" : "s"})</span>
-                <span className="text-ink-2 tnum">Deposit {formatCurrency(Number(deposit || 0))}</span>
-                <span className="ml-auto font-semibold text-ink tnum">Total incl. deposit {formatCurrency(confirmTotal)}</span>
+                <span className="text-ink-2 tnum">{tr("Rent", "Аренда")} {formatCurrency(rentalSubtotal)} ({quoteDays} {tr(quoteDays === 1 ? "day" : "days", "дн.")})</span>
+                <span className="text-ink-2 tnum">{tr("Deposit", "Депозит")} {formatCurrency(Number(deposit || 0))}</span>
+                <span className="ml-auto font-semibold text-ink tnum">{tr("Total incl. deposit", "Итого с депозитом")} {formatCurrency(confirmTotal)}</span>
               </div>
-              {!ownerUse && <p className="text-xs text-ink-3">Tier prices load automatically. Both amounts are editable; tourist deposit defaults to AED 1,500 and local/UAE resident to AED 0.</p>}
+              {!ownerUse && <p className="text-xs text-ink-3">{tr("Tier prices load automatically. Type either the daily rate or one price for the whole period — the period price goes into the contract exactly as typed. Tourist deposit defaults to AED 1,500 and local/UAE resident to AED 0.", "Цена подставляется из тарифа. Можно вписать цену за день или одну сумму за весь срок — сумма за срок попадёт в договор ровно как вписана. Депозит по умолчанию: турист — AED 1,500, резидент ОАЭ — AED 0.")}</p>}
             </>
           )}
         </div>
 
         <div>
-          <Label>Booking option *</Label>
+          <Label>{tr("Booking option *", "Основание брони *")}</Label>
           <Select name="bookingBasis" value={bookingBasis} onChange={(e) => setBookingBasis(e.target.value as BookingBasis)} required className="w-full">
             {BOOKING_BASIS.map((b) => (
               <option key={b} value={b}>
-                {BOOKING_BASIS_LABEL[b]}
+                {basisLabel[b]}
               </option>
             ))}
           </Select>
         </div>
 
         <div>
-          <Label>Mileage allowance per paid day (km)</Label>
+          <Label>{tr("Mileage allowance per paid day (km)", "Лимит пробега на оплаченный день (км)")}</Label>
           <Input name="dailyMileageLimitKm" type="number" min={1} step={1} defaultValue={150} className="w-full" />
-          <p className="mt-1 text-xs text-ink-3">One shared limit for the whole rental: 3 days = 450 km; 30 days = 4,500 km. No separate daily cap. Clear the field for unlimited mileage.</p>
+          <p className="mt-1 text-xs text-ink-3">{tr("One shared limit for the whole rental: 3 days = 450 km; 30 days = 4,500 km. No separate daily cap. Clear the field for unlimited mileage.", "Один общий лимит на всю аренду: 3 дня = 450 км, 30 дней = 4 500 км. Суточного ограничения нет. Очистите поле — пробег без лимита.")}</p>
         </div>
 
         <div>
-          <Label>Notes</Label>
-          <Textarea name="notes" rows={2} className="w-full" placeholder="Any additional info..." />
+          <Label>{tr("Notes", "Заметки")}</Label>
+          <Textarea name="notes" rows={2} className="w-full" placeholder={tr("Any additional info...", "Дополнительная информация...")} />
         </div>
 
         {dealId && (
-          <p className="text-xs text-ink-3">This booking will be linked back to the deal it was created from.</p>
+          <p className="text-xs text-ink-3">{tr("This booking will be linked back to the deal it was created from.", "Бронь будет привязана к сделке, из которой создана.")}</p>
         )}
 
         <ModalFooter>
-          <ModalCancel>Cancel</ModalCancel>
+          <ModalCancel>{tr("Cancel", "Отмена")}</ModalCancel>
           <Button type="submit" disabled={submitting || !canSubmit}>
-            {submitting ? "Creating..." : confirmTotal > 0 ? `Confirm — ${formatCurrency(confirmTotal)}` : "Create booking"}
+            {submitting ? tr("Creating...", "Создаём...") : confirmTotal > 0 ? `${tr("Confirm", "Подтвердить")} — ${formatCurrency(confirmTotal)}` : tr("Create booking", "Создать бронь")}
           </Button>
         </ModalFooter>
       </form>

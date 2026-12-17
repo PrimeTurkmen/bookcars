@@ -19,20 +19,19 @@ import { EditVehicleButton } from "@/components/fleet/EditVehicleModal";
 import { BrandLogo } from "@/components/fleet/BrandLogo";
 import { PageHeader, Badge, ButtonLink, TH, TD, cx } from "@/components/ui";
 import { CalendarDays, FileText, Paperclip } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import type { Lang } from "@/platform/i18n/dict";
 import { getServerLang } from "@/platform/i18n/lang";
 
 export const dynamic = "force-dynamic";
 
-const t = ru.vehicleCalendar;
-
 /** Vehicle status → RU label + badge tone (text carries the meaning, not colour). */
-const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }> = {
-  available: { label: "Available", tone: "success" },
-  on_rent: { label: "On rent", tone: "warning" },
-  in_service: { label: "In service", tone: "info" },
-  overdue: { label: "Overdue", tone: "danger" },
-  sold: { label: "Sold", tone: "neutral" },
+const STATUS: Record<string, { en: string; ru: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }> = {
+  available: { en: "Available", ru: "Свободна", tone: "success" },
+  on_rent: { en: "On rent", ru: "В аренде", tone: "warning" },
+  in_service: { en: "In service", ru: "На обслуживании", tone: "info" },
+  overdue: { en: "Overdue", ru: "Просрочена", tone: "danger" },
+  sold: { en: "Sold", ru: "Продана", tone: "neutral" },
 };
 
 function startOfDay(d: Date) {
@@ -50,11 +49,11 @@ function startOfWeek(d: Date) {
   return addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 }
 
-function fmtDate(value: Date | string | null | undefined) {
+function fmtDate(value: Date | string | null | undefined, lang: Lang) {
   if (!value) return "—";
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export default async function VehicleCardPage({
@@ -82,6 +81,8 @@ export default async function VehicleCardPage({
   );
 
   const lang = await getServerLang();
+  const t = authText(lang).vehicleCalendar;
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
 
   const [events, documents, availability, pulse, serviceHistory] = await Promise.all([
     getVehicleTimeline(tenantSlug, vehicleId, from.toISOString(), to.toISOString()),
@@ -91,7 +92,10 @@ export default async function VehicleCardPage({
     getVehicleServiceHistory(tenantSlug, vehicleId),
   ]);
 
-  const status = STATUS[vehicle.status] ?? { label: vehicle.status, tone: "neutral" as const };
+  const known = STATUS[vehicle.status];
+  const status = known
+    ? { label: known[lang], tone: known.tone }
+    : { label: vehicle.status, tone: "neutral" as const };
   const title = `${vehicle.make ?? ""} ${vehicle.model ?? ""}`.trim() || vehicle.plate;
 
   return (
@@ -124,25 +128,25 @@ export default async function VehicleCardPage({
         </div>
         <dl className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-1 text-xs">
           <div>
-            <dt className="text-ink-3">Mileage</dt>
+            <dt className="text-ink-3">{tr("Mileage", "Пробег")}</dt>
             <dd className="font-medium text-ink tnum">
               {(vehicle.odometer ?? 0).toLocaleString("en-GB")} km
             </dd>
           </div>
           <div>
-            <dt className="text-ink-3">Day</dt>
+            <dt className="text-ink-3">{tr("Day", "День")}</dt>
             <dd className="font-medium text-ink tnum">
               {vehicle.dailyRate ? `${vehicle.dailyRate} AED` : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-ink-3">Week</dt>
+            <dt className="text-ink-3">{tr("Week", "Неделя")}</dt>
             <dd className="font-medium text-ink tnum">
               {vehicle.weeklyRate ? `${vehicle.weeklyRate} AED` : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-ink-3">Month</dt>
+            <dt className="text-ink-3">{tr("Month", "Месяц")}</dt>
             <dd className="font-medium text-ink tnum">
               {vehicle.monthlyRate ? `${vehicle.monthlyRate} AED` : "—"}
             </dd>
@@ -181,6 +185,7 @@ export default async function VehicleCardPage({
         kaitenColumn={vehicle.kaitenColumn ?? null}
         companyName={vehicle.companyName ?? null}
         availability={availability}
+        lang={lang}
       />
 
       {/* Service — planned next service (due/overdue highlight), service
@@ -215,7 +220,7 @@ export default async function VehicleCardPage({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <VehicleArchive events={events} tenantSlug={tenantSlug} />
+          <VehicleArchive events={events} tenantSlug={tenantSlug} lang={lang} />
         </div>
 
         {/* -------------------------- documents dossier -------------------- */}
@@ -270,7 +275,7 @@ export default async function VehicleCardPage({
                           </a>
                         )}
                       </TD>
-                      <TD className="tnum">{fmtDate(doc.createdAt)}</TD>
+                      <TD className="tnum">{fmtDate(doc.createdAt, lang)}</TD>
                       <TD className="text-right">
                         <a
                           href={`/api/files/${doc.id}`}
