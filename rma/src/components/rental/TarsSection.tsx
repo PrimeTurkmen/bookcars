@@ -8,6 +8,7 @@ import { confirmTarsUpload } from "@/modules/rental/actions";
 import { reviewTarsSubmission, submitTarsApplication } from "@/modules/rental/tars-actions";
 import type { TarsSubmissionPackage } from "@/platform/integrations/tars/submission";
 import { useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 
 interface Props {
   tenantId: string;
@@ -92,7 +93,7 @@ export function TarsSection(props: Props) {
       setNotice(tr("Review saved. Check the exact package below, then confirm it separately.", "Проверка сохранена. Сверьте данные ниже и подтвердите отправку отдельной кнопкой."));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Failed to review the TARS package", "Не удалось подготовить данные для TARS"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Failed to review the TARS package", "Не удалось подготовить данные для TARS"));
     } finally {
       setBusy(false);
     }
@@ -114,7 +115,7 @@ export function TarsSection(props: Props) {
       }
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("TARS submission failed", "Отправка в TARS не удалась"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("TARS submission failed", "Отправка в TARS не удалась"));
     } finally {
       setBusy(false);
     }
@@ -128,7 +129,7 @@ export function TarsSection(props: Props) {
       setUploadedDocument(documentNumber.trim());
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Failed to record the TARS confirmation", "Не удалось записать подтверждение TARS"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Failed to record the TARS confirmation", "Не удалось записать подтверждение TARS"));
     } finally {
       setBusy(false);
     }
@@ -195,7 +196,7 @@ export function TarsSection(props: Props) {
                     setUploadedDocument(number);
                     window.location.reload();
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : tr("Failed to record the TARS registration", "Не удалось записать регистрацию в TARS"));
+                    setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Failed to record the TARS registration", "Не удалось записать регистрацию в TARS"));
                   } finally {
                     setBusy(false);
                   }

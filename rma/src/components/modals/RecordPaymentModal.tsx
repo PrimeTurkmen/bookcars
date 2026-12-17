@@ -5,6 +5,7 @@ import { confirmPayment, recordPayment } from "@/modules/rental/payment-actions"
 import { Button, Input, Select, Label, Textarea } from "@/components/ui";
 import { Modal, ModalFooter, ModalError, ModalCancel } from "@/components/ui/Modal";
 import { PAYMENT_METHODS } from "@/modules/rental/payment-rules";
+import { serverMessage } from "@/components/rental/server-message";
 import { useTr } from "@/platform/i18n/client";
 
 
@@ -65,7 +66,7 @@ export function RecordPaymentModal({
       onRecorded?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : tr("Failed to record payment", "Не удалось записать оплату"));
+      setError(err instanceof Error ? serverMessage(tr, err.message) : tr("Failed to record payment", "Не удалось записать оплату"));
     } finally {
       setSubmitting(false);
     }

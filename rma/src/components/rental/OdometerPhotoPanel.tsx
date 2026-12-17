@@ -8,6 +8,7 @@ import { uploadDocumentForEntity } from "@/modules/documents/actions";
 import { formatDate } from "@/lib/format";
 import type { RentalOdometerPhoto } from "@/modules/rental/queries";
 import { useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 
 export function OdometerPhotoPanel({ tenantId, rentalId, photos, canManage }: {
   tenantId: string;
@@ -41,7 +42,7 @@ export function OdometerPhotoPanel({ tenantId, rentalId, photos, canManage }: {
       form.reset();
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : tr("Failed to upload the odometer photo", "Не удалось загрузить фото пробега"));
+      setError(cause instanceof Error ? serverMessage(tr, cause.message) : tr("Failed to upload the odometer photo", "Не удалось загрузить фото пробега"));
     } finally {
       setBusy(false);
     }

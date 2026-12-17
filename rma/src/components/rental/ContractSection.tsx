@@ -50,7 +50,7 @@ export function ContractSection({ tenantId, customerPhone, rentalStatus, rentalI
       setSign({ status: "pending", expiresAt: result.expiresAt, signedAt: null, signerName: null, createdAt: new Date() });
       setNotice(tr("Signing link created. Send it to the customer; it works once and for 7 days.", "Ссылка на подпись создана. Отправьте её клиенту: она работает один раз и 7 дней."));
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Could not create the signing link", "Не удалось создать ссылку на подпись"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Could not create the signing link", "Не удалось создать ссылку на подпись"));
     } finally {
       setBusy(false);
     }
@@ -71,7 +71,7 @@ export function ContractSection({ tenantId, customerPhone, rentalStatus, rentalI
       setNotice(tarsDocumentNumber ? tr("Existing TARS contract is attached to this rental.", "Договор из TARS прикреплён к аренде.") : tr("RMA contract is ready.", "Договор RMA готов."));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Contract operation failed", "Не удалось выполнить действие с договором"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Contract operation failed", "Не удалось выполнить действие с договором"));
     } finally {
       setBusy(false);
     }

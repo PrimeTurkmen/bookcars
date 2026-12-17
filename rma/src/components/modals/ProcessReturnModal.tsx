@@ -8,6 +8,7 @@ import { calculateReturnCharges } from "@/modules/rental/return-charges";
 import { formatDateTime, formatCurrency, toDateTimeLocalValue } from "@/lib/format";
 import { Button, Input, Label, Textarea } from "@/components/ui";
 import { Modal, ModalFooter, ModalError, ModalCancel } from "@/components/ui/Modal";
+import { serverMessage } from "@/components/rental/server-message";
 import { useTr } from "@/platform/i18n/client";
 
 export function ProcessReturnModal({
@@ -114,7 +115,7 @@ export function ProcessReturnModal({
       onReturned?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : tr("Return failed", "Не удалось оформить возврат"));
+      setError(err instanceof Error ? serverMessage(tr, err.message) : tr("Return failed", "Не удалось оформить возврат"));
     } finally {
       setSubmitting(false);
     }

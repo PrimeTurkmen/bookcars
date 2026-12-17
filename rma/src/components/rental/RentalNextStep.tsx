@@ -64,7 +64,7 @@ export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, cus
       // step on screen (seen in the local walkthrough). Reload, as the other actions here do.
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Something went wrong", "Что-то пошло не так"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Something went wrong", "Что-то пошло не так"));
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function RentalNextStep({ tenantId, tenantSlug, rentalId, customerId, cus
                   setLink(result.url);
                   setPending(true);
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : tr("Could not create the signing link", "Не удалось создать ссылку на подпись"));
+                  setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Could not create the signing link", "Не удалось создать ссылку на подпись"));
                 } finally {
                   setBusy(false);
                 }

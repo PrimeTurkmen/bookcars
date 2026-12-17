@@ -34,6 +34,7 @@ import { ActualRenterPanel, type ActualRenterRow } from "@/components/rental/Act
 import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 import { RentalNextStep } from "@/components/rental/RentalNextStep";
 import { useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 import {
   Play,
   RotateCcw,
@@ -210,7 +211,7 @@ export function RentalDetail({
       await startRental(tenantId, actorId, r.id, tenantSlug);
       setR((prev) => ({ ...prev, status: "active" }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Start failed", "Не удалось выдать машину"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Start failed", "Не удалось выдать машину"));
     } finally {
       setBusy(false);
     }
@@ -232,7 +233,7 @@ export function RentalDetail({
       await completeRental(tenantId, actorId, r.id, tenantSlug, balanceDue > 0);
       setR((prev) => ({ ...prev, status: "completed", balanceDue: 0 }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Complete failed", "Не удалось завершить аренду"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Complete failed", "Не удалось завершить аренду"));
     } finally {
       setBusy(false);
     }
@@ -246,7 +247,7 @@ export function RentalDetail({
       await cancelRental(tenantId, actorId, r.id, tenantSlug);
       setR((prev) => ({ ...prev, status: "cancelled" }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Cancel failed", "Не удалось отменить аренду"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Cancel failed", "Не удалось отменить аренду"));
     } finally {
       setBusy(false);
     }
@@ -259,7 +260,7 @@ export function RentalDetail({
       await confirmPayment(tenantId, paymentId, tenantSlug);
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Confirm failed", "Не удалось подтвердить оплату"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Confirm failed", "Не удалось подтвердить оплату"));
       setBusy(false);
     }
   }
@@ -272,7 +273,7 @@ export function RentalDetail({
       await rejectPayment(tenantId, paymentId, tenantSlug);
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Reject failed", "Не удалось отклонить оплату"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Reject failed", "Не удалось отклонить оплату"));
       setBusy(false);
     }
   }
@@ -299,7 +300,7 @@ export function RentalDetail({
       await resolveDeposit(tenantId, actorId, r.id, { outcome, refundedAmount, reason }, tenantSlug);
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Deposit resolution failed", "Не удалось закрыть депозит"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Deposit resolution failed", "Не удалось закрыть депозит"));
       setBusy(false);
     }
   }

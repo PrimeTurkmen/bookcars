@@ -25,6 +25,7 @@ import { startRental, completeRental, cancelRental } from "@/modules/rental/acti
 import { formatCurrency, formatDate } from "@/lib/format";
 import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
 import { useLang, useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 
 type Rental = {
   id: string;
@@ -107,7 +108,7 @@ export default function RentalsList({
           setVehicles(v as VehicleOption[]);
         })
         .catch((e) =>
-          setError(e instanceof Error ? e.message : lang === "ru" ? "Не удалось загрузить машины." : "Failed to load vehicles.")
+          setError(e instanceof Error ? serverMessage(tr, e.message) : lang === "ru" ? "Не удалось загрузить машины." : "Failed to load vehicles.")
         );
     }
   }, [showModal, tenantId, lang]);
@@ -121,7 +122,7 @@ export default function RentalsList({
         prev.map((x) => (x.rental.id === r.rental.id ? { ...x, rental: { ...x.rental, status: "active" } } : x))
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Start failed", "Не удалось выдать машину"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Start failed", "Не удалось выдать машину"));
     } finally {
       setBusy(null);
     }
@@ -153,7 +154,7 @@ export default function RentalsList({
         )
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Complete failed", "Не удалось завершить аренду"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Complete failed", "Не удалось завершить аренду"));
     } finally {
       setBusy(null);
     }
@@ -169,7 +170,7 @@ export default function RentalsList({
         prev.map((x) => (x.rental.id === r.rental.id ? { ...x, rental: { ...x.rental, status: "cancelled" } } : x))
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Cancel failed", "Не удалось отменить аренду"));
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Cancel failed", "Не удалось отменить аренду"));
     } finally {
       setBusy(null);
     }
