@@ -306,14 +306,21 @@ export function Label({
 
 /* ---------------------------------- Table -------------------------------- */
 
+/**
+ * `fixed` is the layout rule for wide list tables: the table always equals its card's
+ * width, columns take the widths given in a <colgroup>, and long values are truncated
+ * inside their cell (give them a `title`). Without it the browser sizes columns from
+ * the longest value, and one long email or note pushes the last columns out of view.
+ */
 export function Table({
   className,
   children,
+  fixed = false,
   ...props
-}: TableHTMLAttributes<HTMLTableElement>) {
+}: TableHTMLAttributes<HTMLTableElement> & { fixed?: boolean }) {
   return (
     <div className="overflow-x-auto">
-      <table className={cx("w-full border-collapse text-left text-sm", className)} {...props}>
+      <table className={cx("w-full border-collapse text-left text-sm", fixed && "table-fixed", className)} {...props}>
         {children}
       </table>
     </div>

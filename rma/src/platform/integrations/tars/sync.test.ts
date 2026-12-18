@@ -40,6 +40,14 @@ describe("TARS vehicle identity", () => {
     expect(plan.vehicles[0]).toMatchObject({ action: "update", existingId: "same-vin", matchedBy: "vin" });
   });
 
+  it("carries the sold state into the sync plan so TARS cannot resurrect the vehicle", () => {
+    const plan = buildPlan([car("W1NWM0AB4SX019197", "G 580 EQG")], [], state([
+      { id: "sold-g-class", plate: "G 5902", vin: "W1NWM0AB4SX019197", externalId: null, externalSource: null, status: "sold" },
+    ]));
+
+    expect(plan.vehicles[0]).toMatchObject({ action: "update", existingId: "sold-g-class", existingStatus: "sold" });
+  });
+
   it("adopts an existing rental with the same vehicle and calendar dates", () => {
     const vehicle = car("4JGFB4FB0TB513273", "GLE 350");
     const rental: TarsRental = {

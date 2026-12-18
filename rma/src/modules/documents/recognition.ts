@@ -14,6 +14,8 @@ export interface RecognizedCustomerData {
   driverLicenseNumber?: string;
   driverLicenseIssue?: string;
   driverLicenseExpiry?: string;
+  /** Trust level per recognised field (see deepseek-vision.ts); display only, never applied to the customer. */
+  _verification?: Record<string, "mrz" | "consistent" | "uncertain">;
 }
 
 export interface RecognizedVehicleData {

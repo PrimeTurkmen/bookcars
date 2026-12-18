@@ -5,7 +5,10 @@
    `@/modules/fleet/timeline-queries` (owned by the backend).
 --------------------------------------------------------------------------- */
 import type { VehicleTimelineEventType } from "@/modules/fleet/timeline-queries";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import type { Lang } from "@/platform/i18n/dict";
+
+const locale = (lang: Lang) => (lang === "ru" ? "ru-RU" : "en-GB");
 
 /** Every event type the timeline can carry, in the order shown in the legend. */
 export const EVENT_TYPES: VehicleTimelineEventType[] = [
@@ -26,74 +29,67 @@ export const EVENT_TYPES: VehicleTimelineEventType[] = [
  */
 export const TYPE_META: Record<
   VehicleTimelineEventType,
-  { label: string; bar: string; dot: string; soft: string }
+  { bar: string; dot: string; soft: string }
 > = {
   rental: {
-    label: ru.vehicleCalendar.types.rental,
     bar: "bg-brand-600 text-white",
     dot: "bg-brand-600",
     soft: "bg-brand-50 text-brand-700",
   },
   handover: {
-    label: ru.vehicleCalendar.types.handover,
     bar: "bg-emerald-600 text-white",
     dot: "bg-emerald-600",
     soft: "bg-emerald-500/15 text-emerald-700",
   },
   return: {
-    label: ru.vehicleCalendar.types.return,
     bar: "bg-sky-600 text-white",
     dot: "bg-sky-600",
     soft: "bg-sky-500/15 text-sky-700",
   },
   maintenance: {
-    label: ru.vehicleCalendar.types.maintenance,
     bar: "bg-amber-500 text-white",
     dot: "bg-amber-500",
     soft: "bg-amber-500/15 text-amber-700",
   },
   service: {
-    label: ru.vehicleCalendar.types.service,
     bar: "bg-teal-600 text-white",
     dot: "bg-teal-600",
     soft: "bg-teal-500/15 text-teal-700",
   },
   damage: {
-    label: ru.vehicleCalendar.types.damage,
     bar: "bg-rose-600 text-white",
     dot: "bg-rose-600",
     soft: "bg-rose-500/15 text-rose-700",
   },
   fine: {
-    label: ru.vehicleCalendar.types.fine,
     bar: "bg-orange-500 text-white",
     dot: "bg-orange-500",
     soft: "bg-orange-500/15 text-orange-700",
   },
   document: {
-    label: ru.vehicleCalendar.types.document,
     bar: "bg-slate-600 text-white",
     dot: "bg-slate-600",
     soft: "bg-slate-500/15 text-slate-700",
   },
   // Purpose/custody change — a distinct violet so it never reads as a booking.
   purpose_change: {
-    label: "Reassignment",
     bar: "bg-violet-600 text-white",
     dot: "bg-violet-600",
     soft: "bg-violet-500/15 text-violet-700",
   },
 };
 
-export function typeMeta(type: string) {
-  return (
-    TYPE_META[type as VehicleTimelineEventType] ?? {
-      label: type,
-      bar: "bg-slate-400 text-white",
-      dot: "bg-slate-400",
-      soft: "bg-sunken text-ink-2",
-    }
-  );
+export function typeMeta(type: string, lang: Lang) {
+  const known = TYPE_META[type as VehicleTimelineEventType];
+  if (known) {
+    return { ...known, label: authText(lang).vehicleCalendar.types[type as VehicleTimelineEventType] };
+  }
+  return {
+    label: type,
+    bar: "bg-slate-400 text-white",
+    dot: "bg-slate-400",
+    soft: "bg-sunken text-ink-2",
+  };
 }
 
 /** A cancelled event stays visible but reads as struck-through and quiet. */
@@ -146,8 +142,8 @@ export function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
-export function fmtDateTime(d: Date): string {
-  return d.toLocaleString("en-GB", {
+export function fmtDateTime(d: Date, lang: Lang): string {
+  return d.toLocaleString(locale(lang), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -160,8 +156,8 @@ export function fmtTime(d: Date): string {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function fmtDay(d: Date): string {
-  return d.toLocaleDateString("en-GB", {
+export function fmtDay(d: Date, lang: Lang): string {
+  return d.toLocaleDateString(locale(lang), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -170,8 +166,8 @@ export function fmtDay(d: Date): string {
 }
 
 /** "12 июл 14:00 → 15 июл 10:00", or "… → без даты окончания" when open. */
-export function fmtPeriod(start: Date, end: Date | null): string {
-  return `${fmtDateTime(start)} → ${end ? fmtDateTime(end) : ru.vehicleCalendar.openEnded}`;
+export function fmtPeriod(start: Date, end: Date | null, lang: Lang): string {
+  return `${fmtDateTime(start, lang)} → ${end ? fmtDateTime(end, lang) : authText(lang).vehicleCalendar.openEnded}`;
 }
 
 /* --------------------------------- lanes --------------------------------- */

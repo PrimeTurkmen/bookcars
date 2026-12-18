@@ -1,0 +1,9 @@
+[Unit]
+Description=RMA CRM: file WhatsApp identity photos on customer cards with pre-filled fields
+After=network.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rma-crm/platform
+ExecStart=/usr/bin/python3 scripts/with-rma-service-env.py npx tsx --conditions=react-server scripts/run-wa-document-intake.ts --commit
+TimeoutStartSec=300

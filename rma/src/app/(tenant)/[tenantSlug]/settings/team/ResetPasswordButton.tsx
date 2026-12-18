@@ -8,10 +8,11 @@
  */
 import { useActionState, useState } from "react";
 import { Copy, Check, KeyRound } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { useAuthText } from "@/lib/i18n/use-auth-text";
 import { resetMemberPassword, type ResetPasswordState } from "./actions";
 
 export default function ResetPasswordButton({ slug, memberId }: { slug: string; memberId: string }) {
+  const ru = useAuthText();
   const action = resetMemberPassword.bind(null, slug);
   const [state, formAction, pending] = useActionState<ResetPasswordState | null, FormData>(
     action,

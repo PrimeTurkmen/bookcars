@@ -6,6 +6,7 @@ import { tenant } from "@/platform/db/schema";
 import { isFloorLoginEnabled } from "@/platform/auth/floor-login";
 import { clientIp, isOfficeLan } from "@/platform/net/device";
 import { listFloorMembers } from "@/modules/admin/floor-queries";
+import { getServerTr } from "@/platform/i18n/lang";
 import { FloorNameGrid } from "@/components/auth/FloorNameGrid";
 
 // «Floor login» door — passwordless name-tap sign-in for the office floor
@@ -47,14 +48,15 @@ export default async function FloorEnterPage({
 
   const members = await listFloorMembers(t.id);
   const workspace = t.brandName?.trim() || t.name;
+  const tr = await getServerTr();
 
   return (
     <main className="flex min-h-screen justify-center bg-sunken px-4 py-10">
       <div className="w-full max-w-2xl">
         <header className="mb-6">
-          <h1 className="text-[22px] font-semibold text-ink">Who are you?</h1>
+          <h1 className="text-[22px] font-semibold text-ink">{tr("Who are you?", "Кто вы?")}</h1>
           <p className="mt-1 text-[15px] text-ink-2">
-            Tap your name to sign in to {workspace}.
+            {tr(`Tap your name to sign in to ${workspace}.`, `Нажмите на своё имя, чтобы войти в ${workspace}.`)}
           </p>
         </header>
         <FloorNameGrid tenantSlug={tenantSlug} members={members} />

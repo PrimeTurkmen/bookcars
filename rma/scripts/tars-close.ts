@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseTarsClosure, type TarsClosure } from "../src/platform/integrations/tars/closure";
+import { assertTarsClosureConfirmation, parseTarsClosure, type TarsClosure } from "../src/platform/integrations/tars/closure";
 import { evaluateTars as evaluate, tarsBrowser as browser } from "./tars-browser";
 
 const ORG_DID = process.env.TARS_ORG_DID ?? "did:rta:51646245";
 type RunnerResult = { status: "dry_run" | "succeeded"; documentNumber: string; summary: string };
-type Rental = { did: string; documentNumber: string; status?: string };
+type Rental = { did: string; documentNumber: string; status?: string; kind?: string };
 
 function output(result: RunnerResult, json: boolean): void {
   if (json) console.log(JSON.stringify(result));
@@ -14,13 +14,24 @@ function output(result: RunnerResult, json: boolean): void {
 
 function findRental(documentNumber: string): Rental {
   return evaluate<Rental>(`(async () => {
-    const response = await fetch('/api/agencies/${ORG_DID}/rentals/100?q=' + encodeURIComponent(${JSON.stringify(documentNumber)}));
-    if (!response.ok) throw new Error("Unable to reconcile the TARS contract before closure");
-    const payload = await response.json();
-    const matches = (payload.data || []).filter(row => row.documentNumber === ${JSON.stringify(documentNumber)});
+    const exact = payload => (payload.data || []).filter(row => row.documentNumber === ${JSON.stringify(documentNumber)});
+    const get = async path => {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error("Unable to reconcile the TARS contract before closure");
+      return response.json();
+    };
+    const queried = await get('/api/agencies/${ORG_DID}/rentals/100?q=' + encodeURIComponent(${JSON.stringify(documentNumber)}));
+    let matches = exact(queried);
+    if (matches.length === 0) {
+      for (let page = 1; page <= 100; page++) {
+        const payload = await get('/api/agencies/${ORG_DID}/rentals/100?p=' + page);
+        matches = exact(payload);
+        if (matches.length > 0 || (payload.data || []).length === 0 || page * 100 >= (payload.meta?.hits ?? 0)) break;
+      }
+    }
     if (matches.length !== 1) throw new Error('Expected one TARS contract ${documentNumber}; found ' + matches.length);
     const row = matches[0];
-    return { did: row.did, documentNumber: row.documentNumber, status: row.status };
+    return { did: row.did, documentNumber: row.documentNumber, status: row.status, kind: row.kind };
   })()`);
 }
 
@@ -69,6 +80,7 @@ function main(): void {
   const dryRun = flags.includes("--dry-run");
   const json = flags.includes("--json");
   if (!file || (submit && dryRun)) throw new Error("Usage: npx tsx scripts/tars-close.ts <closure.json> [--submit|--dry-run] [--json]");
+  if (submit) assertTarsClosureConfirmation(process.env.TARS_CLOSE_CONFIRMATION);
   const closure = parseTarsClosure(JSON.parse(readFileSync(resolve(file), "utf8")));
 
   browser(["open", "https://tars.rta.ae/apps/business/en/rentals"]);
@@ -80,7 +92,8 @@ function main(): void {
   }
   if (existing.status !== "ACTIVE") throw new Error(`TARS contract cannot be closed from status ${existing.status ?? "unknown"}`);
 
-  browser(["open", `https://tars.rta.ae/apps/business/en/rentals/${encodeURIComponent(existing.did)}/close`]);
+  const routeId = `${existing.kind ? `${existing.kind}:` : ""}${existing.did}`;
+  browser(["open", `https://tars.rta.ae/apps/business/en/rentals/${encodeURIComponent(routeId)}/close`]);
   browser(["wait", "--fn", `(() => {
     try {
       const vm = ${closeVmExpression()};

@@ -69,9 +69,14 @@ export async function loginWithPlaywright(opts: TarsLoginOptions): Promise<TarsC
   // TARS_CHROME_PATH points at a full Chrome binary on hosts without a system Chrome
   // channel (the RMA VDS uses the Chrome that agent-browser installed).
   const chromePath = process.env.TARS_CHROME_PATH?.trim();
-  const browser = await chromium.launch(chromePath
-    ? { headless: opts.headless ?? true, executablePath: chromePath, args: ["--no-sandbox"] }
-    : { headless: opts.headless ?? true, channel: "chrome" });
+  // TARS_PROXY_URL sends the browser through a UAE exit (TARS drops connections from the
+  // RMA VDS network); see deploy/rma-tars-gateway.service.
+  const proxyUrl = process.env.TARS_PROXY_URL?.trim();
+  const browser = await chromium.launch({
+    headless: opts.headless ?? true,
+    ...(chromePath ? { executablePath: chromePath, args: ["--no-sandbox"] } : { channel: "chrome" }),
+    ...(proxyUrl ? { proxy: { server: proxyUrl } } : {}),
+  });
   try {
     const ctx = await browser.newContext({
       userAgent:

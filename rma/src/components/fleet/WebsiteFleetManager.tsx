@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { Crop, ImagePlus, Star, Trash2 } from "lucide-react";
 import { Badge, Button, Input, Label } from "@/components/ui";
-import { addWebsitePhoto, removeWebsitePhoto, setWebsiteListing } from "@/modules/fleet/website-actions";
-import type { WebsiteCarPhoto } from "@/modules/fleet/website";
+import { addWebsitePhoto, removeWebsitePhoto, setWebsiteListing, setWebsiteMainPhoto, setWebsitePhotoFrame } from "@/modules/fleet/website-actions";
+import { cardPhotoUrl, type WebsiteCarPhoto } from "@/modules/fleet/website";
+import { PhotoFrameEditor } from "./PhotoFrameEditor";
 
 export interface WebsiteVehicle {
   id: string;
@@ -24,6 +25,7 @@ export function WebsiteFleetManager({ tenantId, vehicles }: { tenantId: string; 
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [framing, setFraming] = useState<{ carId: string; carName: string; photo: WebsiteCarPhoto } | null>(null);
 
   async function run(id: string, action: () => Promise<void>) {
     setBusy(id);
@@ -53,19 +55,46 @@ export function WebsiteFleetManager({ tenantId, vehicles }: { tenantId: string; 
 
           {car.photos.length > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {car.photos.map((photo) => (
-                <div key={photo.url} className="relative overflow-hidden rounded-field border border-line">
+              {car.photos.map((photo, index) => (
+                <div key={photo.url} className="relative overflow-hidden rounded-field border border-line bg-sunken">
+                  {/* The same server-made card picture the public website shows. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.url} alt={photo.name} className="aspect-4/3 w-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label={`Remove ${photo.name}`}
-                    disabled={busy !== null}
-                    onClick={() => run(`${car.id}:photo`, () => removeWebsitePhoto(tenantId, car.id, photo.url))}
-                    className="absolute right-1 top-1 rounded-field bg-black/70 p-1.5 text-white hover:bg-danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <img src={cardPhotoUrl(photo) ?? photo.url} alt={photo.name} className="aspect-4/3 w-full object-cover" />
+                  {index === 0 && <span className="absolute left-1 top-1 rounded-field bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">On website</span>}
+                  <div className="absolute right-1 top-1 flex gap-1">
+                    {index > 0 && (
+                      <button
+                        type="button"
+                        title="Show this photo on the website"
+                        aria-label={`Make ${photo.name} the website photo`}
+                        disabled={busy !== null}
+                        onClick={() => run(`${car.id}:photo`, () => setWebsiteMainPhoto(tenantId, car.id, photo.url))}
+                        className="rounded-field bg-black/70 p-1.5 text-white hover:bg-brand-600"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      title="Adjust position and zoom"
+                      aria-label={`Adjust ${photo.name}`}
+                      disabled={busy !== null}
+                      onClick={() => setFraming({ carId: car.id, carName: `${car.make} ${car.model}`, photo })}
+                      className="rounded-field bg-black/70 p-1.5 text-white hover:bg-brand-600"
+                    >
+                      <Crop className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Remove photo"
+                      aria-label={`Remove ${photo.name}`}
+                      disabled={busy !== null}
+                      onClick={() => run(`${car.id}:photo`, () => removeWebsitePhoto(tenantId, car.id, photo.url))}
+                      className="rounded-field bg-black/70 p-1.5 text-white hover:bg-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -129,6 +158,17 @@ export function WebsiteFleetManager({ tenantId, vehicles }: { tenantId: string; 
           </form>
         </section>
       ))}
+      {framing && (
+        <PhotoFrameEditor
+          photo={framing.photo}
+          carName={framing.carName}
+          onClose={() => setFraming(null)}
+          onSave={async (frame) => {
+            await setWebsitePhotoFrame(tenantId, framing.carId, framing.photo.url, frame);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

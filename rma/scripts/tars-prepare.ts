@@ -75,10 +75,11 @@ function submitCurrentStep(): void {
   })()`);
 }
 
-function selectFirstOption(): void {
+function selectFirstOption(match?: string): void {
   evaluate(`(() => {
     const wrapper = Array.from(document.querySelectorAll('.multiselect__content-wrapper')).find(e => e.style.display !== 'none');
-    const option = wrapper?.querySelector('.multiselect__option');
+    const options = Array.from(wrapper?.querySelectorAll('.multiselect__option') ?? []);
+    const option = ${match ? `options.find(el => (el.textContent || '').replace(/\\D/g, '').includes(${JSON.stringify(match)}))` : "options[0]"};
     if (!option) throw new Error('No matching TARS option was found');
     option.click();
   })()`);
@@ -114,7 +115,7 @@ function selectVehicle(handoff: TarsHandoff): void {
 function selectCustomer(handoff: TarsHandoff): void {
   browser(["fill", ".multiselect__input", handoff.customer.emiratesId]);
   browser(["wait", "--fn", "document.querySelector('.multiselect__content-wrapper')?.style.display !== 'none'"]);
-  selectFirstOption();
+  selectFirstOption(handoff.customer.emiratesId);
   const selected = evaluate<{ form?: { emiratesId?: { id?: string } } }>(`(() => {
     const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Next' && b.getClientRects().length);
     let el = button;
@@ -166,6 +167,7 @@ function prepareContractDetails(handoff: TarsHandoff, contractPath: string): voi
   })()`);
 
   browser(["upload", "#file-input", contractPath]);
+  evaluate(`document.querySelector('#file-input').dispatchEvent(new Event('change', { bubbles: true }))`);
   browser(["wait", "--fn", `(() => {
     const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Next' && b.getClientRects().length);
     let el = button;

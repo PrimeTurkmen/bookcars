@@ -1,7 +1,7 @@
 "use server";
 
 import { eq, and, desc } from "drizzle-orm";
-import { document, rental } from "@/platform/db/schema";
+import { document, rental, rentalSignature } from "@/platform/db/schema";
 import { withDrizzleTenant } from "@/platform/tenancy/rls";
 import { canManageDocumentsForTenant, requireRoleForTenant } from "@/platform/auth/authorization";
 import { requireFleetHomeTenantId } from "@/modules/fleet/fleet-home";
@@ -31,8 +31,10 @@ export async function deleteDocument(tenantId: string, documentId: string) {
     const rows = await tx.delete(document).where(eq(document.id, documentId)).returning();
     const row = Array.isArray(rows) ? rows[0] : rows;
     if (row && existing.entityType === "rental" && ["contract", "rental_contract"].includes(existing.category)) {
-      await tx.update(rental).set({ contractUrl: null, updatedAt: new Date() })
+      await tx.update(rental).set({ contractUrl: null, taqeeqSignedAt: null, onboardingStage: "ocr_review", updatedAt: new Date() })
         .where(and(eq(rental.id, row.entityId), eq(rental.contractUrl, existing.publicUrl)));
+      await tx.update(rentalSignature).set({ status: "cancelled" })
+        .where(eq(rentalSignature.rentalId, row.entityId));
     }
     return row ?? null;
   });

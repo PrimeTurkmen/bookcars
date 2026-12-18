@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { hostAgnosticSignOut } from "@/lib/auth/host-agnostic-sign-out";
-import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ClipboardCheck, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt,  } from "lucide-react";
+import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt,  } from "lucide-react";
 import { normalizeModules, type ModuleId } from "@/platform/tenant-modules";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
 import { t, type Lang } from "@/platform/i18n/dict";
 
 type NavLink = {
@@ -73,7 +73,6 @@ const GROUPS: { label: string | null; links: NavLink[] }[] = [
       // free" — no `rentOps`, they belong to both lines.
       { href: "/fleet/availability", label: "nav.calendar", module: "rentals", icon: CalendarRange },
       { href: "/rentals", label: "nav.rentals", module: "rentals", icon: CalendarDays },
-      { href: "/onboarding", label: "nav.rentalOnboarding", module: "rentals", icon: ClipboardCheck },
       { href: "/leases", label: "nav.leasing", module: "leases", icon: FileText, hideForRent: true },
       { href: "/returns", label: "nav.returns", module: "returns", icon: RotateCcw },
       { href: "/operations", label: "nav.operationsBoard", module: "rentals", icon: Activity },
@@ -274,7 +273,7 @@ export default function Sidebar({
       <button
         onClick={() => setOpen(!open)}
         className="fixed left-3 top-[calc(env(safe-area-inset-top)+0.625rem)] z-50 flex h-11 w-11 items-center justify-center rounded-field border border-line bg-surface shadow-card transition-colors hover:bg-sunken lg:hidden"
-        aria-label="Toggle menu"
+        aria-label={lang === "ru" ? "Меню" : "Toggle menu"}
       >
         {open ? <X className="h-5 w-5 text-ink-2" /> : <Menu className="h-5 w-5 text-ink-2" />}
       </button>
@@ -366,21 +365,21 @@ export default function Sidebar({
           )}
           <div className="flex items-center gap-1">
             <Link
-              href="/account/password"
+              href="/account"
               onClick={() => setOpen(false)}
               className="flex min-h-11 flex-1 items-center gap-1.5 rounded-field px-2 py-2 text-xs font-medium text-ink-2 hover:bg-sunken hover:text-ink"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0 text-ink-3" />
-              {ru.sidebar.myAccount}
+              {authText(lang).sidebar.myAccount}
             </Link>
             <button
               type="button"
               onClick={() => hostAgnosticSignOut()}
-              aria-label={ru.sidebar.signOut}
+              aria-label={authText(lang).sidebar.signOut}
               className="flex min-h-11 items-center gap-1.5 rounded-field px-2 py-2 text-xs font-medium text-ink-2 hover:bg-danger-soft hover:text-danger"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
-              {ru.sidebar.signOut}
+              {authText(lang).sidebar.signOut}
             </button>
           </div>
         </div>

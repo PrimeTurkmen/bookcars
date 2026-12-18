@@ -4,6 +4,7 @@ import { getTenantBySlug } from "@/platform/auth/tenant";
 import { getRentBoard } from "@/modules/crm/rent-funnels";
 import { RentPipeline } from "@/components/crm/RentPipeline";
 import { TenantRentPipeline } from "@/components/crm/TenantRentPipeline";
+import { getServerLang } from "@/platform/i18n/lang";
 import { redirectIfNeedsOnboarding } from "../onboarding/guard";
 
 // Babek's home: both rent brands' Bitrix funnels, side by side. Cross-tenant —
@@ -48,5 +49,5 @@ export default async function RentPipelinePage({
   const { assignee } = await searchParams;
   const board = await getRentBoard(assignee ?? null);
 
-  return <RentPipeline board={board} tenantSlug={tenantSlug} activeAssignee={assignee ?? null} />;
+  return <RentPipeline board={board} tenantSlug={tenantSlug} activeAssignee={assignee ?? null} lang={await getServerLang()} />;
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useLang } from "@/platform/i18n/client";
 import type { FleetVehicle } from "@/modules/fleet/queries";
 import { BrandLogo } from "./BrandLogo";
 import { EditVehicleButton } from "./EditVehicleModal";
 import { EngineBlockButton } from "./EngineBlockButton";
-import { t, LANG_COOKIE, type Lang } from "@/platform/i18n/dict";
+import { t } from "@/platform/i18n/dict";
 
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -14,12 +15,6 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
       <dd className="mt-0.5 text-sm font-medium text-slate-800">{children}</dd>
     </div>
   );
-}
-
-/** Per-browser language cookie — client-safe by design (see i18n/dict.ts). */
-function clientLang(): Lang {
-  const m = document.cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`));
-  return m?.[1] === "ru" ? "ru" : "en";
 }
 
 type TrackTrip = { ts: string; te: string; lengthKm: number };
@@ -38,12 +33,9 @@ export function VehicleDrawer({
   canBlockEngine: boolean;
   onClose: () => void;
 }) {
-  const [lang, setLang] = useState<Lang>("en");
+  const lang = useLang();
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
   const [currentTrip, setCurrentTrip] = useState<TrackTrip | null>(null);
-
-  useEffect(() => {
-    setLang(clientLang());
-  }, []);
 
   // "Current trip" — best-effort from the hub route-playback feed (last 24h).
   // Any failure hides the line silently; the drawer works without it.
@@ -79,12 +71,12 @@ export function VehicleDrawer({
     (vehicle.speed ?? 0) > 0
       ? `${Math.round(vehicle.speed!)} km/h`
       : vehicle.ignition
-        ? "Idling"
-        : "Stopped";
+        ? tr("Idling", "Заведена, стоит")
+        : tr("Stopped", "Стоит");
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} role="button" aria-label="Close drawer" />
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} role="button" aria-label={tr("Close drawer", "Закрыть")} />
       <div className="relative flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-xl">
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
           <div>
@@ -98,7 +90,7 @@ export function VehicleDrawer({
             <p className="text-[11px] text-slate-400">IMEI {vehicle.imei ?? "—"}</p>
             {vehicle.gpsBlocked && (
               <span className="mt-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700">
-                Engine blocked
+                {tr("Engine blocked", "Двигатель заблокирован")}
               </span>
             )}
           </div>
@@ -106,7 +98,7 @@ export function VehicleDrawer({
             onClick={onClose}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
-            Close
+            {tr("Close", "Закрыть")}
           </button>
         </div>
 
@@ -117,7 +109,7 @@ export function VehicleDrawer({
               {/* Keyless static map (Yandex Static API 1.x) — plain img, works everywhere */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                alt={`Vehicle location — ${vehicle.plate || `${vehicle.make} ${vehicle.model ?? ""}`.trim()}`}
+                alt={`${tr("Vehicle location", "Местоположение машины")} — ${vehicle.plate || `${vehicle.make} ${vehicle.model ?? ""}`.trim()}`}
                 src={`https://static-maps.yandex.ru/1.x/?ll=${vehicle.lon},${vehicle.lat}&z=14&size=560,260&l=map&pt=${vehicle.lon},${vehicle.lat},pm2rdm`}
                 loading="lazy"
                 className="h-[260px] w-full rounded-lg border border-slate-200 object-cover"
@@ -134,7 +126,7 @@ export function VehicleDrawer({
               {t(lang, "drawer.liveStatus")}
             </h3>
             <dl className="grid grid-cols-2 gap-2.5">
-              <Cell label="Location">
+              <Cell label={tr("Location", "Местоположение")}>
                 {hasFix ? (
                   <a href={mapUrl} target="_blank" rel="noreferrer" className="text-sky-700 underline underline-offset-2">
                     {vehicle.lat!.toFixed(5)}, {vehicle.lon!.toFixed(5)}
@@ -143,21 +135,21 @@ export function VehicleDrawer({
                   <span className="text-slate-400">{t(lang, "drawer.noGpsFix")}</span>
                 )}
               </Cell>
-              <Cell label="Ignition">
+              <Cell label={tr("Ignition", "Зажигание")}>
                 <span className={vehicle.ignition ? "text-emerald-600" : "text-slate-500"}>
-                  {vehicle.ignition ? "On" : "Off"}
+                  {vehicle.ignition ? tr("On", "Включено") : tr("Off", "Выключено")}
                 </span>
               </Cell>
-              <Cell label="Movement">{speedLabel}</Cell>
-              <Cell label="Engine block">
+              <Cell label={tr("Movement", "Движение")}>{speedLabel}</Cell>
+              <Cell label={tr("Engine block", "Блокировка двигателя")}>
                 <span className={vehicle.gpsBlocked ? "text-rose-600" : "text-emerald-600"}>
-                  {vehicle.gpsBlocked ? "Blocked" : "Unblocked"}
+                  {vehicle.gpsBlocked ? tr("Blocked", "Заблокирован") : tr("Unblocked", "Не заблокирован")}
                 </span>
               </Cell>
-              <Cell label="Odometer">{vehicle.odometer.toLocaleString()} km</Cell>
-              <Cell label="Daily rate">{vehicle.dailyRate > 0 ? `${vehicle.dailyRate} AED` : "—"}</Cell>
-              <Cell label="Status">
-                <span className="capitalize">{vehicle.status.replace("_", " ")}</span>
+              <Cell label={tr("Odometer", "Пробег")}>{vehicle.odometer.toLocaleString()} km</Cell>
+              <Cell label={tr("Daily rate", "Цена за день")}>{vehicle.dailyRate > 0 ? `${vehicle.dailyRate} AED` : "—"}</Cell>
+              <Cell label={tr("Status", "Статус")}>
+                <span className="capitalize">{({ available: tr("available", "свободна"), on_rent: tr("on rent", "в аренде"), rented: tr("rented", "в аренде"), in_service: tr("in service", "на обслуживании"), maintenance: tr("maintenance", "в ремонте"), overdue: tr("overdue", "просрочена"), sold: tr("sold", "продана") } as Record<string, string>)[vehicle.status] ?? vehicle.status.replace("_", " ")}</span>
               </Cell>
             </dl>
 

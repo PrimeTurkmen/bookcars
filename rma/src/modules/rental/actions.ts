@@ -20,7 +20,7 @@ import { isBookingBasis } from "./booking";
 import { parseTarsDocumentNumber } from "@/platform/integrations/tars/handoff";
 import { calculateMileageUsage } from "./mileage";
 import { assertValidCustomerRating, calculateReturnCharges } from "./return-charges";
-import { resolveRentalPricing, rentalPricingDays, type CustomerType } from "./pricing";
+import { dailyRateFromPeriodPrice, resolveRentalPricing, rentalPricingDays, type CustomerType } from "./pricing";
 
 function daysBetween(a: Date, b: Date) {
   const ms = b.getTime() - a.getTime();
@@ -91,11 +91,14 @@ export async function confirmTarsUpload(
   const home = await requireFleetHomeTenantId();
   return withDrizzleTenant(home, async (tx) => {
     const [current] = await tx
-      .select({ contractUrl: rental.contractUrl, tarsDocumentNumber: rental.tarsDocumentNumber, dealId: rental.dealId })
+      .select({ contractUrl: rental.contractUrl, tarsDocumentNumber: rental.tarsDocumentNumber, dealId: rental.dealId, agreementNumber: rental.agreementNumber, signedAt: rental.taqeeqSignedAt })
       .from(rental)
       .where(eq(rental.id, rentalId))
       .limit(1);
     if (!current) throw new Error("Rental not found");
+    // Contracts made in the CRM carry an agreement number; for those the signature is a
+    // recorded fact, not a tick box, and TARS registration waits for it.
+    if (current.agreementNumber && !current.signedAt) throw new Error("The customer has not signed the contract yet");
     if (current.tarsDocumentNumber && current.tarsDocumentNumber !== normalizedDocument) {
       throw new Error(`This rental is already linked to TARS document ${current.tarsDocumentNumber}`);
     }
@@ -592,6 +595,9 @@ export async function moveRentalDates(
         vehicleId: rental.vehicleId,
         status: rental.status,
         dailyRate: rental.dailyRate,
+        rentalSubtotal: rental.rentalSubtotal,
+        totalDays: rental.totalDays,
+        channel: rental.channel,
         deposit: rental.deposit,
         startDate: rental.startDate,
         returnDate: rental.returnDate,
@@ -651,14 +657,19 @@ export async function moveRentalDates(
     if (clashLegacy.length > 0) return { ok: false, error: "Overlaps an imported (sheet) booking" };
 
     const totalDays = Math.max(1, Math.round((returnDate.getTime() - start.getTime()) / 86_400_000));
-    const total = r.dailyRate * rentalPricingDays(totalDays) + (r.deposit ?? 0);
+    const quoted = await quoteRental(tx, home, r.vehicleId, totalDays, r.channel === "b2b" ? "b2b" : "b2c").catch(() => null);
+    // Same length = same agreed price: a move must not re-derive a price the manager typed for the whole period.
+    const rentalSubtotal = totalDays === r.totalDays && r.rentalSubtotal > 0
+      ? r.rentalSubtotal
+      : quoted && quoted.dailyRate === r.dailyRate ? quoted.subtotal : r.dailyRate * rentalPricingDays(totalDays);
+    const total = rentalSubtotal + (r.deposit ?? 0);
     // Keep the amount already paid fixed and re-derive the debt — before this,
     // a drag changed `total` but left `balanceDue` stale.
     const alreadyPaid = r.total - r.balanceDue;
     const balanceDue = total - alreadyPaid;
     await tx
       .update(rental)
-      .set({ startDate: start, returnDate, totalDays, total, balanceDue, updatedAt: new Date() })
+      .set({ startDate: start, returnDate, totalDays, rentalSubtotal, total, balanceDue, updatedAt: new Date() })
       .where(eq(rental.id, rentalId));
 
     const oldStartYmd = r.startDate.toISOString().slice(0, 10);
@@ -694,6 +705,8 @@ export interface CreateRentalFromQuoteInput {
   dailyMileageLimitKm?: number;
   /** Explicit manager override; also the fallback when no price tier matches. */
   manualDailyRate?: number;
+  /** One agreed price for the whole period (e.g. 8,500 for a month). Wins over the daily rate. */
+  manualPeriodPrice?: number;
   /** Overrides the tier deposit when provided. */
   manualDeposit?: number;
 }
@@ -820,16 +833,19 @@ async function createRentalFromQuoteImpl(
     // 2) Tier price by default; the manager can adjust the actual rate and deposit.
     const totalDays = daysBetween(data.startDate, data.returnDate);
     const tier = await quoteRental(tx, home, data.vehicleId, totalDays, channel).catch(() => null);
+    const periodPrice = customerType === "owner" ? undefined : data.manualPeriodPrice;
     const { dailyRate, deposit, pricedFromTier } = resolveRentalPricing({
       totalDays,
       channel,
       customerType,
       tierDailyRate: tier?.dailyRate,
       tierDeposit: tier?.deposit,
-      manualDailyRate: data.manualDailyRate,
+      manualDailyRate: periodPrice !== undefined ? dailyRateFromPeriodPrice(periodPrice, totalDays) : data.manualDailyRate,
       manualDeposit: data.manualDeposit,
     });
-    const subtotal = dailyRate * rentalPricingDays(totalDays);
+    const subtotal = periodPrice !== undefined
+      ? periodPrice
+      : pricedFromTier && tier ? tier.subtotal : dailyRate * rentalPricingDays(totalDays);
     const total = subtotal + deposit;
 
     // 3) Deal → rental link: validate the deal and inherit its lead linkage.
@@ -865,6 +881,7 @@ async function createRentalFromQuoteImpl(
         startDate: data.startDate,
         returnDate: data.returnDate,
         dailyRate,
+        rentalSubtotal: subtotal,
         totalDays,
         deposit,
         total,
@@ -893,8 +910,8 @@ async function createRentalFromQuoteImpl(
       // Mention the deal only when it was actually linked (sales/home path) —
       // on the rent path the column stays NULL and the audit must not claim it.
       intent: pricedFromTier
-        ? `Created rental from live quote: ${dailyRate} AED × ${rentalPricingDays(totalDays)}d priced (actual ${totalDays}d, ${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`
-        : `Created rental with CUSTOM rate: ${dailyRate} AED × ${rentalPricingDays(totalDays)}d priced (actual ${totalDays}d, ${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`,
+        ? `Created rental from live quote: ${subtotal} AED for ${totalDays}d (${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`
+        : `Created rental with CUSTOM rate: ${subtotal} AED for ${totalDays}d (${channel}, ${customerType}) + deposit ${deposit} AED = ${total} AED${linkedDealId ? ` — from deal ${linkedDealId}` : ""}`,
     });
 
     if (tenantSlug) {

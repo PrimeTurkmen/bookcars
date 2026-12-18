@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Send, MessageCircle, Phone } from "lucide-react";
 import { Button, Input, Label } from "@/components/ui";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { ru } from "@/lib/i18n/ru";
+import { useAuthText } from "@/lib/i18n/use-auth-text";
 import {
   startTelegramLogin,
   pollTelegramLogin,
@@ -56,6 +56,7 @@ export default function LoginForm({
   titleName: string;
   telegram: TelegramConfig;
 }) {
+  const ru = useAuthText();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);

@@ -18,7 +18,7 @@
 import { useId, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cx } from "./index";
-import { ru } from "@/lib/i18n/ru";
+import { useAuthText } from "@/lib/i18n/use-auth-text";
 
 const FIELD_BASE =
   "h-9 w-full rounded-field border border-line bg-surface pl-3 pr-11 text-sm text-ink placeholder:text-ink-3 " +
@@ -36,6 +36,7 @@ export function PasswordInput({
   /** Set false to suppress the Caps-Lock hint (rarely needed). */
   showCapsLockHint?: boolean;
 }) {
+  const ru = useAuthText();
   const autoId = useId();
   const inputId = id ?? autoId;
   const [visible, setVisible] = useState(false);

@@ -10,7 +10,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { KeyRound, X } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { useAuthText } from "@/lib/i18n/use-auth-text";
 
 const DISMISS_KEY = "take-auto:set-password-banner-dismissed";
 
@@ -46,6 +46,7 @@ function dismiss() {
 }
 
 export default function SetPasswordBanner() {
+  const ru = useAuthText();
   const dismissed = useSyncExternalStore(subscribe, getDismissed, getServerDismissed);
 
   if (dismissed) return null;

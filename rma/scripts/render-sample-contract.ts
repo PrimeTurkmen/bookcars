@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { buildRentalContractPdf, type RentalContractPdfData } from "../src/lib/pdf/rental-contract";
+import { buildBlankRentalContractPdf, buildRentalContractPdf, type RentalContractPdfData } from "../src/lib/pdf/rental-contract";
 
 const sample: RentalContractPdfData = {
   reference: "36ACBA19",
@@ -25,12 +25,12 @@ const sample: RentalContractPdfData = {
   vehicleColour: "Black",
   exitOdometer: 8115,
   exitFuelPercent: 70,
-  startDate: new Date("2026-11-16T14:30:00Z"),
-  returnDate: new Date("2026-12-02T14:30:00Z"),
-  totalDays: 16,
-  dailyRate: 285,
+  startDate: new Date("2026-12-05T14:30:00Z"),
+  returnDate: new Date("2026-12-12T14:30:00Z"),
+  totalDays: 7,
+  dailyRate: 300,
   deposit: 1500,
-  rentalSubtotal: 4560,
+  rentalSubtotal: 1700,
   dailyKmLimit: "150",
 };
 
@@ -38,7 +38,10 @@ async function main() {
   const pdf = await buildRentalContractPdf(sample);
   await mkdir("tmp/pdfs", { recursive: true });
   await writeFile("tmp/pdfs/rma-contract-preview.pdf", pdf);
-  console.log(`wrote tmp/pdfs/rma-contract-preview.pdf (${pdf.length} bytes)`);
+  const blank = await buildBlankRentalContractPdf();
+  await mkdir("public/forms", { recursive: true });
+  await writeFile("public/forms/rma-rental-contract-blank.pdf", blank);
+  console.log(`wrote tmp/pdfs/rma-contract-preview.pdf (${pdf.length} bytes) and public/forms/rma-rental-contract-blank.pdf (${blank.length} bytes)`);
 }
 
 main().catch((error) => {

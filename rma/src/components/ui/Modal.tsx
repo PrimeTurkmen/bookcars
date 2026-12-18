@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button, cx } from "./index";
+import { useTr } from "@/platform/i18n/client";
 
 const CloseContext = createContext<(() => void) | null>(null);
 let openDialogs = 0;
@@ -35,6 +36,7 @@ export function Modal({
   /** For controls that change a value without emitting a native change event. */
   hasChanges?: boolean;
 }) {
+  const tr = useTr();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLFieldSetElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
@@ -88,7 +90,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
-      aria-label={confirmDiscard ? "Discard unsaved changes?" : title}
+      aria-label={confirmDiscard ? tr("Discard unsaved changes?", "Закрыть без сохранения?") : title}
       aria-modal="true"
       aria-busy={busy}
       onKeyDown={(event) => {
@@ -125,7 +127,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-line-soft px-5 py-4">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-ink">{confirmDiscard ? "Discard unsaved changes?" : title}</h2>
+            <h2 className="text-base font-semibold tracking-tight text-ink">{confirmDiscard ? tr("Discard unsaved changes?", "Закрыть без сохранения?") : title}</h2>
             {!confirmDiscard && subtitle && <div className="mt-0.5 text-sm text-ink-2">{subtitle}</div>}
           </div>
           <button
@@ -133,22 +135,28 @@ export function Modal({
             onClick={() => confirmDiscard ? setConfirmDiscard(false) : requestClose()}
             disabled={busy}
             className="shrink-0 rounded-field p-1.5 text-ink-3 transition-colors hover:bg-sunken hover:text-ink-2 disabled:opacity-40"
-            aria-label="Close"
+            aria-label={tr("Close", "Закрыть")}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         {confirmDiscard && (
           <div className="px-5 py-4">
-            <p className="text-sm text-ink-2">Your changes haven’t been saved. You can keep editing or discard them.</p>
+            <p className="text-sm text-ink-2">{tr("Your changes haven’t been saved. You can keep editing or discard them.", "Изменения не сохранены. Можно продолжить или закрыть без сохранения.")}</p>
             <ModalFooter className="mt-4">
-              <button ref={keepEditingRef} type="button" onClick={() => setConfirmDiscard(false)} className="rounded-field border border-line px-3 py-2 text-sm font-medium hover:bg-sunken">Keep editing</button>
-              <Button variant="danger" onClick={onClose}>Discard changes</Button>
+              <button ref={keepEditingRef} type="button" onClick={() => setConfirmDiscard(false)} className="rounded-field border border-line px-3 py-2 text-sm font-medium hover:bg-sunken">{tr("Keep editing", "Продолжить")}</button>
+              <Button variant="danger" onClick={onClose}>{tr("Discard changes", "Не сохранять")}</Button>
             </ModalFooter>
           </div>
         )}
-        <fieldset ref={contentRef} disabled={busy} hidden={confirmDiscard} onChangeCapture={() => setDirty(true)} className="min-w-0 overflow-y-auto px-5 py-4">
-          {children}
+        {/* The scroll container is a plain div: `position: sticky` (the pinned action row)
+            does not work against a <fieldset> scrollport in Chrome, which left Confirm below
+            the fold on a 13-inch screen. The fieldset keeps only its job of disabling the
+            form while busy. */}
+        <fieldset ref={contentRef} disabled={busy} hidden={confirmDiscard} onChangeCapture={() => setDirty(true)} className={confirmDiscard ? undefined : "contents"}>
+          <div className="min-h-0 min-w-0 overflow-y-auto px-5 py-4">
+            {children}
+          </div>
         </fieldset>
       </div>
       </CloseContext.Provider>
@@ -157,9 +165,10 @@ export function Modal({
 }
 
 /** Route Cancel through the same unsaved-change guard as Escape and Close. */
-export function ModalCancel({ children = "Cancel" }: { children?: ReactNode }) {
+export function ModalCancel({ children }: { children?: ReactNode }) {
+  const tr = useTr();
   const close = useContext(CloseContext);
-  return <Button type="button" variant="secondary" onClick={() => close?.()}>{children}</Button>;
+  return <Button type="button" variant="secondary" onClick={() => close?.()}>{children ?? tr("Cancel", "Отмена")}</Button>;
 }
 
 /** Standard action row at the bottom of a modal form (render inside the <form>). */
@@ -173,7 +182,10 @@ export function ModalFooter({
   return (
     <div
       className={cx(
-        "mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-line-soft pt-4",
+        // Sticky: a form taller than the screen scrolls inside the dialog, and on a laptop the
+        // Confirm button was below the fold with no visible scrollbar. The action row stays
+        // pinned to the bottom of the dialog (the negative offsets cancel the body's padding).
+        "sticky -bottom-4 z-10 -mx-5 -mb-4 mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-line-soft bg-surface px-5 pb-4 pt-4",
         className
       )}
     >

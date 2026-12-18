@@ -37,3 +37,23 @@ export function statusForDealStage(stage: DealStage, currentStatus: DealStatus =
   if (stage !== "closed") return "open";
   return currentStatus === "lost" ? "lost" : "won";
 }
+
+/** Russian display names for the stage labels above (labels themselves stay English: tests and stored board config use them). */
+const STAGE_LABEL_RU: Record<string, string> = {
+  Incoming: "Входящие",
+  "In progress": "В работе",
+  Signed: "Подписан",
+  "Uploaded to TARS": "Загружен в TARS",
+  "Active rental": "Активная аренда",
+  Closed: "Закрыт",
+  inquiry: "заявка",
+  quote: "предложение",
+  contract: "договор",
+  handover: "выдача",
+  closed: "закрыта",
+};
+
+/** Stage label in the viewer's language — use at display time only. */
+export function localizeStageLabel(label: string, lang: "ru" | "en"): string {
+  return lang === "ru" ? (STAGE_LABEL_RU[label] ?? label) : label;
+}

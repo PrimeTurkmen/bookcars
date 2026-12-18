@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the RMA TARS sync every 3 hours during Dubai working hours
+
+[Timer]
+# 08:00–23:00 Dubai (UTC+4). Each run costs one TARS login and one OTP email.
+OnCalendar=*-*-* 04,07,10,13,16,19:05:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

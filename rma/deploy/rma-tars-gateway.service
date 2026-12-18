@@ -1,0 +1,15 @@
+[Unit]
+Description=RMA TARS gateway (userspace Tailscale; local proxy only, host routing untouched)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Userspace mode: no tun device, no routes, no firewall rules. Only processes that opt in
+# through 127.0.0.1:1055 (SOCKS5) / 127.0.0.1:1056 (HTTP) leave via the tailnet exit node.
+# Joined with --shields-up so nothing on the tailnet can reach this server.
+ExecStart=/opt/rma-tars-gateway/tailscaled --tun=userspace-networking --statedir=/var/lib/rma-tars-gateway --socket=/run/rma-tars-gateway.sock --port=0 --socks5-server=127.0.0.1:1055 --outbound-http-proxy-listen=127.0.0.1:1056
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

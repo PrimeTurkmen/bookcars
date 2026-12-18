@@ -257,7 +257,8 @@ export class TarsClient {
 
   async getRentalByDocumentNumber(documentNumber: string): Promise<TarsRental> {
     const rentals = await this.listRentals({ size: 100, q: documentNumber });
-    const rental = rentals.find((item) => item.documentNumber === documentNumber);
+    const rental = rentals.find((item) => item.documentNumber === documentNumber)
+      ?? (await this.listRentals({ size: 100 })).find((item) => item.documentNumber === documentNumber);
     if (!rental) throw new Error(`TARS contract ${documentNumber} was not found`);
     return rental;
   }
@@ -270,6 +271,7 @@ export class TarsClient {
     if (url.origin !== new URL(this.baseUrl).origin || url.protocol !== "https:") {
       throw new Error("TARS contract attachment must use the authenticated TARS host");
     }
+    if (url.pathname.startsWith("/agencies/")) url.pathname = `/api${url.pathname}`;
     const res = await fetch(url, {
       method: "GET",
       redirect: "manual",

@@ -32,16 +32,16 @@ function accentFor(seed: string): string {
   return ACCENT_KEYS[Math.abs(h) % ACCENT_KEYS.length];
 }
 
-function relTime(iso?: string): string {
+function relTime(iso: string | undefined, ru: boolean): string {
   if (!iso) return "—";
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return "—";
   const min = Math.round((Date.now() - then) / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
+  if (min < 1) return ru ? "только что" : "just now";
+  if (min < 60) return ru ? `${min} мин назад` : `${min} min ago`;
   const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr} h ago`;
-  return `${Math.round(hr / 24)} d ago`;
+  if (hr < 24) return ru ? `${hr} ч назад` : `${hr} h ago`;
+  return ru ? `${Math.round(hr / 24)} дн назад` : `${Math.round(hr / 24)} d ago`;
 }
 
 type Filter = "all" | "moving" | "parked" | "blocked" | "sold" | "deleted";
@@ -122,15 +122,16 @@ export function FleetView({
     }
   }
 
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
   const FILTERS: { id: Filter; label: string }[] = [
-    { id: "all", label: "All" },
-    { id: "moving", label: "Moving" },
-    { id: "parked", label: "Parked" },
-    { id: "blocked", label: "Engine blocked" },
+    { id: "all", label: tr("All", "Все") },
+    { id: "moving", label: tr("Moving", "В движении") },
+    { id: "parked", label: tr("Parked", "Стоят") },
+    { id: "blocked", label: tr("Engine blocked", "Двигатель заблокирован") },
     { id: "sold", label: t(lang, "fleetBoard.filterSold") },
     // Archive view: soft-deleted cars. Separate list — not merged into the main
     // grid so the daily operational numbers stay honest.
-    { id: "deleted", label: archivedVehicles.length > 0 ? `Deleted (${archivedVehicles.length})` : "Deleted" },
+    { id: "deleted", label: archivedVehicles.length > 0 ? `${tr("Deleted", "Удалённые")} (${archivedVehicles.length})` : tr("Deleted", "Удалённые") },
   ];
 
   // Operational counts exclude sold cars — they've left the fleet.
@@ -174,8 +175,8 @@ export function FleetView({
     <div>
       <PageHeader
         icon={<Car className="h-4.5 w-4.5" />}
-        title="Fleet"
-        subtitle={`${vehicles.length} vehicles · live GPS and engine status`}
+        title={tr("Fleet", "Автопарк")}
+        subtitle={tr(`${vehicles.length} vehicles · live GPS and engine status`, `Машин: ${vehicles.length} · GPS и состояние двигателя в реальном времени`)}
         action={
           <>
             <Badge tone={mode === "live" ? "success" : "neutral"}>
@@ -184,14 +185,14 @@ export function FleetView({
                   mode === "live" ? "bg-success" : "bg-ink-3"
                 }`}
               />
-              {mode === "live" ? "Pilot · live" : "Pilot · demo data"}
+              {mode === "live" ? tr("Pilot · live", "Pilot · онлайн") : tr("Pilot · demo data", "Pilot · демо-данные")}
             </Badge>
             <ButtonLink href={`/${tenantSlug}/fleet/availability`} variant="secondary">
-              Availability
+              {tr("Availability", "Календарь")}
             </ButtonLink>
             <Button onClick={() => setShowModal(true)}>
               <Plus className="h-4 w-4" />
-              Add Vehicle
+              {tr("Add Vehicle", "Добавить машину")}
             </Button>
           </>
         }
@@ -219,10 +220,10 @@ export function FleetView({
 
       {/* Live status chips */}
       <div className="mb-4 flex flex-wrap gap-2">
-        <Badge tone="success">{counts.moving} moving</Badge>
-        <Badge tone="neutral">{counts.parked} parked</Badge>
-        <Badge tone="warning">{counts.ignition} ignition on</Badge>
-        <Badge tone="danger">{counts.blocked} engine blocked</Badge>
+        <Badge tone="success">{counts.moving} {tr("moving", "в движении")}</Badge>
+        <Badge tone="neutral">{counts.parked} {tr("parked", "стоят")}</Badge>
+        <Badge tone="warning">{counts.ignition} {tr("ignition on", "зажигание включено")}</Badge>
+        <Badge tone="danger">{counts.blocked} {tr("engine blocked", "двигатель заблокирован")}</Badge>
       </div>
 
       {/* Search + filter */}
@@ -231,7 +232,7 @@ export function FleetView({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search make, model, plate or IMEI…"
+          placeholder={tr("Search make, model, plate or IMEI…", "Марка, модель, госномер или IMEI…")}
           className="w-full max-w-xs"
         />
         <div className="flex gap-0.5 rounded-field border border-line bg-surface p-0.5 shadow-card">
@@ -260,8 +261,8 @@ export function FleetView({
       {list.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-5 w-5" />}
-          title="No vehicles match"
-          description="Try a different search term or clear the filter."
+          title={tr("No vehicles match", "Машин не найдено")}
+          description={tr("Try a different search term or clear the filter.", "Измените запрос или сбросьте фильтр.")}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -296,7 +297,7 @@ export function FleetView({
                     {cardHref ? (
                       <Link
                         href={cardHref}
-                        aria-label={`Vehicle card ${v.plate || title}`}
+                        aria-label={`${tr("Vehicle card", "Карточка машины")} ${v.plate || title}`}
                         className="truncate rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] font-medium tracking-wide text-ink-2 transition-colors hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                       >
                         {v.plate || "—"}
@@ -311,16 +312,16 @@ export function FleetView({
                           still rents while it waits for a buyer, so this sits
                           next to the status rather than replacing it. */}
                       {v.sheetBrandKey?.toUpperCase().endsWith("/T") && (
-                        <Badge tone="warning">For sale</Badge>
+                        <Badge tone="warning">{tr("For sale", "На продаже")}</Badge>
                       )}
                       {v.status === "sold" && <Badge tone="neutral">{t(lang, "fleetBoard.statusSold")}</Badge>}
-                      {v.gpsBlocked && <Badge tone="danger">Blocked</Badge>}
+                      {v.gpsBlocked && <Badge tone="danger">{tr("Blocked", "Заблокирована")}</Badge>}
                       {(v.speed ?? 0) > 0 ? (
                         <Badge tone="success">{Math.round(v.speed!)} km/h</Badge>
                       ) : v.ignition ? (
-                        <Badge tone="warning">Idling</Badge>
+                        <Badge tone="warning">{tr("Idling", "Заведена, стоит")}</Badge>
                       ) : (
-                        <Badge tone="neutral">Parked</Badge>
+                        <Badge tone="neutral">{tr("Parked", "Стоит")}</Badge>
                       )}
                     </div>
                   </div>
@@ -342,38 +343,38 @@ export function FleetView({
                         GPS
                       </dt>
                       <dd className="truncate text-ink-2 tnum">
-                        {hasFix ? `${v.lat!.toFixed(5)}, ${v.lon!.toFixed(5)}` : "No fix"}
+                        {hasFix ? `${v.lat!.toFixed(5)}, ${v.lon!.toFixed(5)}` : tr("No fix", "Нет сигнала")}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <dt className="flex items-center gap-1.5 text-ink-3">
                         <Clock className="h-3 w-3" />
-                        Last fix
+                        {tr("Last fix", "Последний сигнал")}
                       </dt>
-                      <dd className="text-ink-2">{relTime(v.lastFixAt)}</dd>
+                      <dd className="text-ink-2">{relTime(v.lastFixAt, lang === "ru")}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <dt className="flex items-center gap-1.5 text-ink-3">
                         <Gauge className="h-3 w-3" />
-                        Odometer
+                        {tr("Odometer", "Пробег")}
                       </dt>
                       <dd className="text-ink-2 tnum">{v.odometer.toLocaleString()} km</dd>
                     </div>
                     {v.dailyRate > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <dt className="text-ink-3">Day rate</dt>
+                        <dt className="text-ink-3">{tr("Day rate", "Цена за день")}</dt>
                         <dd className="font-medium text-ink tnum">{v.dailyRate} AED</dd>
                       </div>
                     )}
                     {v.weeklyRate > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <dt className="text-ink-3">Week rate</dt>
+                        <dt className="text-ink-3">{tr("Week rate", "Цена за неделю")}</dt>
                         <dd className="font-medium text-ink tnum">{v.weeklyRate} AED</dd>
                       </div>
                     )}
                     {v.monthlyRate > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <dt className="text-ink-3">Month rate</dt>
+                        <dt className="text-ink-3">{tr("Month rate", "Цена за месяц")}</dt>
                         <dd className="font-medium text-ink tnum">{v.monthlyRate} AED</dd>
                       </div>
                     )}
@@ -391,7 +392,7 @@ export function FleetView({
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-field py-1.5 text-xs font-medium text-ink-3 transition-colors hover:bg-sunken hover:text-ink-2 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                     >
                       <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                      Calendar
+                      {tr("Calendar", "Календарь")}
                     </Link>
                   )}
                   <button
@@ -403,15 +404,15 @@ export function FleetView({
                     }`}
                   >
                     <Paperclip className="h-3.5 w-3.5" />
-                    Documents
+                    {tr("Documents", "Документы")}
                   </button>
                 </div>
                 {cardHref && (
-                  <div className="flex items-center justify-end gap-2 border-t border-line-soft px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-line-soft px-3 py-2 [&>button]:px-2.5 [&>button]:text-xs">
                     {v.deletedAt ? (
                       <>
                         <span className="mr-auto text-[11px] text-ink-3">
-                          Archived {new Date(v.deletedAt).toLocaleDateString()}
+                          {tr("Archived", "В архиве с")} {new Date(v.deletedAt).toLocaleDateString(tr("en-GB", "ru-RU"))}
                         </span>
                         <Button
                           variant="secondary"
@@ -419,10 +420,10 @@ export function FleetView({
                           disabled={restoringId === v.id || deletingId === v.id}
                           onClick={() => handleRestore(v.id)}
                         >
-                          {restoringId === v.id ? "Restoring…" : "Restore"}
+                          {restoringId === v.id ? tr("Restoring…", "Восстанавливаем…") : tr("Restore", "Восстановить")}
                         </Button>
                         <Button variant="danger" size="sm" disabled={deletingId === v.id} onClick={() => handleDelete(v)}>
-                          {deletingId === v.id ? "Deleting…" : t(lang, "vehicle.delete")}
+                          {deletingId === v.id ? tr("Deleting…", "Удаляем…") : t(lang, "vehicle.delete")}
                         </Button>
                       </>
                     ) : (
@@ -435,7 +436,7 @@ export function FleetView({
                         )}
                         <Button variant="danger" size="sm" disabled={deletingId === v.id} onClick={() => handleDelete(v)}>
                           <Trash2 className="h-3.5 w-3.5" />
-                          {deletingId === v.id ? "Deleting…" : t(lang, "vehicle.delete")}
+                          {deletingId === v.id ? tr("Deleting…", "Удаляем…") : t(lang, "vehicle.delete")}
                         </Button>
                       </>
                     )}

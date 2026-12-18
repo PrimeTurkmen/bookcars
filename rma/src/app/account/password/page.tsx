@@ -9,7 +9,8 @@ import { PageHeader, Card } from "@/components/ui";
 import { PLATFORM_NAME } from "@/platform/brand";
 import { getServerLang } from "@/platform/i18n/lang";
 import { t } from "@/platform/i18n/dict";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import { LangProvider } from "@/platform/i18n/client";
 import PasswordForm from "./PasswordForm";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function AccountPasswordPage({
   const userId = session.user.id;
   const { next } = await searchParams;
   const lang = await getServerLang();
+  const ru = authText(lang);
   // Back link + post-submit target: same rule — the `next` param when it is a
   // local path (leading "/", but not the protocol-relative "//host" form).
   const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
@@ -64,11 +66,13 @@ export default async function AccountPasswordPage({
             </div>
           )}
           <Card className="p-6">
-            <PasswordForm
-              email={u.email}
-              hasPassword={hasPassword}
-              next={safeNext}
-            />
+            <LangProvider lang={lang}>
+              <PasswordForm
+                email={u.email}
+                hasPassword={hasPassword}
+                next={safeNext}
+              />
+            </LangProvider>
           </Card>
         </div>
       </div>

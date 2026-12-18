@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { createCustomer, updateCustomer } from "@/modules/crm/customer-actions";
 import { Button, Input, Select, Label, Textarea } from "@/components/ui";
 import { Modal, ModalFooter, ModalError, ModalCancel } from "@/components/ui/Modal";
+import { useTr } from "@/platform/i18n/client";
+import { localizeKnown } from "@/components/crm/known-messages";
 
 const SOURCES = ["whatsapp", "instagram", "facebook", "localrent", "yango", "walk_in"];
 const DIVISIONS = ["rent", "lease"];
@@ -42,6 +44,7 @@ export function CreateCustomerModal({
   customer?: EditableCustomer;
 }) {
   const fieldId = useId();
+  const tr = useTr();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,25 +81,25 @@ export function CreateCustomerModal({
       onCreated?.({ id: saved.id, name: saved.name });
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Could not save customer. Please try again.");
+      setError(err instanceof Error && err.message ? localizeKnown(tr, err.message) : tr("Could not save customer. Please try again.", "Не удалось сохранить клиента. Повторите."));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <Modal title={customer ? "Edit customer" : "Add customer"} onClose={onClose} busy={submitting} protectChanges>
+    <Modal title={customer ? tr("Edit customer", "Изменить клиента") : tr("Add customer", "Добавить клиента")} onClose={onClose} busy={submitting} protectChanges>
       {error && <ModalError>{error}</ModalError>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <Label htmlFor={`${fieldId}-name`}>Name *</Label>
-          <Input id={`${fieldId}-name`} name="name" required defaultValue={customer?.name} autoComplete="name" className="w-full" placeholder="Customer name" />
+          <Label htmlFor={`${fieldId}-name`}>{tr("Name *", "Имя *")}</Label>
+          <Input id={`${fieldId}-name`} name="name" required defaultValue={customer?.name} autoComplete="name" className="w-full" placeholder={tr("Customer name", "Имя клиента")} />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor={`${fieldId}-phone`}>Phone</Label>
+            <Label htmlFor={`${fieldId}-phone`}>{tr("Phone", "Телефон")}</Label>
             <Input id={`${fieldId}-phone`} name="phone" type="tel" defaultValue={customer?.phone ?? ""} autoComplete="tel" className="w-full" placeholder="+971..." />
           </div>
           <div>
@@ -107,23 +110,23 @@ export function CreateCustomerModal({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label htmlFor={`${fieldId}-source`}>Source</Label>
+            <Label htmlFor={`${fieldId}-source`}>{tr("Source", "Источник")}</Label>
             <Select id={`${fieldId}-source`} name="source" defaultValue={customer?.source ?? ""} className="w-full">
-              <option value="">Select source...</option>
+              <option value="">{tr("Select source...", "Выберите источник…")}</option>
               {customer?.source && !SOURCES.includes(customer.source) && <option value={customer.source}>{customer.source}</option>}
               {SOURCES.map((s) => (
                 <option key={s} value={s}>
-                  {s === "walk_in" ? "Walk-in" : s.charAt(0).toUpperCase() + s.slice(1)}
+                  {s === "walk_in" ? tr("Walk-in", "Пришёл в офис") : s.charAt(0).toUpperCase() + s.slice(1)}
                 </option>
               ))}
             </Select>
           </div>
           <div>
-            <Label htmlFor={`${fieldId}-division`}>Division</Label>
+            <Label htmlFor={`${fieldId}-division`}>{tr("Division", "Направление")}</Label>
             <Select id={`${fieldId}-division`} name="division" defaultValue={customer?.division ?? "rent"} className="w-full">
               {DIVISIONS.map((d) => (
                 <option key={d} value={d}>
-                  {d === "rent" ? "Rental" : "Leasing"}
+                  {d === "rent" ? tr("Rental", "Аренда") : tr("Leasing", "Лизинг")}
                 </option>
               ))}
             </Select>
@@ -132,32 +135,32 @@ export function CreateCustomerModal({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label htmlFor={`${fieldId}-emiratesId`}>Emirates ID</Label><Input id={`${fieldId}-emiratesId`} name="emiratesId" defaultValue={customer?.emiratesId ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-emiratesIdIssue`}>Emirates ID issue date</Label><Input id={`${fieldId}-emiratesIdIssue`} name="emiratesIdIssue" type="date" defaultValue={customer?.emiratesIdIssue ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-emiratesIdExpiry`}>Emirates ID expiry</Label><Input id={`${fieldId}-emiratesIdExpiry`} name="emiratesIdExpiry" type="date" defaultValue={customer?.emiratesIdExpiry ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-passportNumber`}>Passport number</Label><Input id={`${fieldId}-passportNumber`} name="passportNumber" defaultValue={customer?.passportNumber ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-passportIssue`}>Passport issue date</Label><Input id={`${fieldId}-passportIssue`} name="passportIssue" type="date" defaultValue={customer?.passportIssue ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-passportExpiry`}>Passport expiry</Label><Input id={`${fieldId}-passportExpiry`} name="passportExpiry" type="date" defaultValue={customer?.passportExpiry ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-driverLicenseNumber`}>Driving licence number</Label><Input id={`${fieldId}-driverLicenseNumber`} name="driverLicenseNumber" defaultValue={customer?.driverLicenseNumber ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-driverLicenseIssue`}>Licence issue date</Label><Input id={`${fieldId}-driverLicenseIssue`} name="driverLicenseIssue" type="date" defaultValue={customer?.driverLicenseIssue ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-driverLicenseExpiry`}>Licence expiry</Label><Input id={`${fieldId}-driverLicenseExpiry`} name="driverLicenseExpiry" type="date" defaultValue={customer?.driverLicenseExpiry ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-nationality`}>Nationality</Label><Input id={`${fieldId}-nationality`} name="nationality" defaultValue={customer?.nationality ?? ""} className="w-full" /></div>
-          <div><Label htmlFor={`${fieldId}-dateOfBirth`}>Date of birth</Label><Input id={`${fieldId}-dateOfBirth`} name="dateOfBirth" type="date" defaultValue={customer?.dateOfBirth ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-emiratesIdIssue`}>{tr("Emirates ID issue date", "Emirates ID — дата выдачи")}</Label><Input id={`${fieldId}-emiratesIdIssue`} name="emiratesIdIssue" type="date" defaultValue={customer?.emiratesIdIssue ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-emiratesIdExpiry`}>{tr("Emirates ID expiry", "Emirates ID — срок действия")}</Label><Input id={`${fieldId}-emiratesIdExpiry`} name="emiratesIdExpiry" type="date" defaultValue={customer?.emiratesIdExpiry ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-passportNumber`}>{tr("Passport number", "Номер паспорта")}</Label><Input id={`${fieldId}-passportNumber`} name="passportNumber" defaultValue={customer?.passportNumber ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-passportIssue`}>{tr("Passport issue date", "Паспорт — дата выдачи")}</Label><Input id={`${fieldId}-passportIssue`} name="passportIssue" type="date" defaultValue={customer?.passportIssue ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-passportExpiry`}>{tr("Passport expiry", "Паспорт — срок действия")}</Label><Input id={`${fieldId}-passportExpiry`} name="passportExpiry" type="date" defaultValue={customer?.passportExpiry ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-driverLicenseNumber`}>{tr("Driving licence number", "Номер водительских прав")}</Label><Input id={`${fieldId}-driverLicenseNumber`} name="driverLicenseNumber" defaultValue={customer?.driverLicenseNumber ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-driverLicenseIssue`}>{tr("Licence issue date", "Права — дата выдачи")}</Label><Input id={`${fieldId}-driverLicenseIssue`} name="driverLicenseIssue" type="date" defaultValue={customer?.driverLicenseIssue ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-driverLicenseExpiry`}>{tr("Licence expiry", "Права — срок действия")}</Label><Input id={`${fieldId}-driverLicenseExpiry`} name="driverLicenseExpiry" type="date" defaultValue={customer?.driverLicenseExpiry ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-nationality`}>{tr("Nationality", "Гражданство")}</Label><Input id={`${fieldId}-nationality`} name="nationality" defaultValue={customer?.nationality ?? ""} className="w-full" /></div>
+          <div><Label htmlFor={`${fieldId}-dateOfBirth`}>{tr("Date of birth", "Дата рождения")}</Label><Input id={`${fieldId}-dateOfBirth`} name="dateOfBirth" type="date" defaultValue={customer?.dateOfBirth ?? ""} className="w-full" /></div>
         </div>
 
         <div>
-          <Label htmlFor={`${fieldId}-address`}>Home address</Label>
+          <Label htmlFor={`${fieldId}-address`}>{tr("Home address", "Домашний адрес")}</Label>
           <Input id={`${fieldId}-address`} name="address" defaultValue={customer?.address ?? ""} className="w-full" autoComplete="street-address" />
         </div>
 
         <div>
-          <Label htmlFor={`${fieldId}-notes`}>Notes</Label>
-          <Textarea id={`${fieldId}-notes`} name="notes" defaultValue={customer?.notes ?? ""} rows={3} className="w-full" placeholder="Any additional info..." />
+          <Label htmlFor={`${fieldId}-notes`}>{tr("Notes", "Заметки")}</Label>
+          <Textarea id={`${fieldId}-notes`} name="notes" defaultValue={customer?.notes ?? ""} rows={3} className="w-full" placeholder={tr("Any additional info...", "Дополнительная информация…")} />
         </div>
 
         <ModalFooter>
           <ModalCancel />
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : customer ? "Save changes" : "Add customer"}
+            {submitting ? tr("Saving…", "Сохраняем…") : customer ? tr("Save changes", "Сохранить") : tr("Add customer", "Добавить клиента")}
           </Button>
         </ModalFooter>
       </form>

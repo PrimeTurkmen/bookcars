@@ -10,6 +10,24 @@ export function rentalAdditionalPricingDays(currentTotalDays: number, nextTotalD
   return rentalPricingDays(nextTotalDays) - rentalPricingDays(currentTotalDays);
 }
 
+export function rentalPeriodSubtotal(totalDays: number, rates: { dailyRate: number; weeklyRate: number; monthlyRate: number }): number {
+  if (totalDays >= 28 && totalDays <= 31 && rates.monthlyRate > 0) return rates.monthlyRate;
+  if (totalDays >= 7 && totalDays % 7 === 0 && rates.weeklyRate > 0) return rates.weeklyRate * (totalDays / 7);
+  return rates.dailyRate * rentalPricingDays(totalDays);
+}
+
+/**
+ * The manager typed one price for the whole period (e.g. AED 8,500 for a month).
+ * That amount is the rental price as-is. The stored daily rate is only a rounded
+ * reference (extensions, extra days) and never re-derives the agreed amount.
+ */
+export function dailyRateFromPeriodPrice(periodPrice: number, totalDays: number): number {
+  if (!Number.isInteger(periodPrice) || periodPrice <= 0) {
+    throw new Error("Price for the period must be a positive whole number");
+  }
+  return Math.max(1, Math.round(periodPrice / rentalPricingDays(totalDays)));
+}
+
 export function defaultDeposit(customerType: CustomerType, tierDeposit?: number | null) {
   return customerType === "resident" || customerType === "owner" ? 0 : tierDeposit ?? 1500;
 }

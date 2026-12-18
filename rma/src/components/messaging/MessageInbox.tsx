@@ -18,6 +18,15 @@ import {
 import { ChevronLeft, ChevronRight, Inbox, MessageSquare } from "lucide-react";
 import type { MessageThread } from "@/modules/messaging/queries";
 import { formatDateTime } from "@/lib/format";
+import { useTr } from "@/platform/i18n/client";
+
+function ruPlural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
 
 /* Channel chips keep recognizable brand colors (WhatsApp green, IG pink …). */
 const CHANNEL: Record<string, { label: string; cls: string }> = {
@@ -49,6 +58,7 @@ export default function MessageInbox({
   tenantId: string;
 }) {
   const router = useRouter();
+  const tr = useTr();
   const pathname = usePathname();
   const [channelFilter, setChannelFilter] = useState<string | null>(null);
   const [simOpen, setSimOpen] = useState(false);
@@ -95,10 +105,10 @@ export default function MessageInbox({
   return (
     <div>
       <PageHeader
-        title="Message Inbox"
-        subtitle={`${total.toLocaleString()} conversation${total === 1 ? "" : "s"} — threaded by sender, most recent first`}
+        title={tr("Message Inbox", "Сообщения")}
+        subtitle={tr(`${total.toLocaleString()} conversation${total === 1 ? "" : "s"} — threaded by sender, most recent first`, `${total.toLocaleString()} ${ruPlural(total, "переписка", "переписки", "переписок")} — по клиентам, сначала новые`)}
         icon={<Inbox className="h-4.5 w-4.5" />}
-        action={<Button onClick={() => setSimOpen(true)}>Simulate WhatsApp</Button>}
+        action={<Button onClick={() => setSimOpen(true)}>{tr("Simulate WhatsApp", "Тестовое сообщение WhatsApp")}</Button>}
       />
 
       {/* No "sending disabled" banner: outbound goes via wa_outbox → the
@@ -116,7 +126,7 @@ export default function MessageInbox({
               : "bg-sunken text-ink-2 hover:bg-line hover:text-ink"
           )}
         >
-          All
+          {tr("All", "Все")}
         </button>
         {Object.entries(CHANNEL).map(([key, ch]) => (
           <button
@@ -139,26 +149,26 @@ export default function MessageInbox({
             className="absolute inset-0 bg-ink/40"
             onClick={() => setSimOpen(false)}
             role="button"
-            aria-label="Close"
+            aria-label={tr("Close", "Закрыть")}
           />
           <div className="relative z-10 w-full max-w-md rounded-card border border-line bg-surface shadow-pop">
             <div className="flex items-center justify-between border-b border-line-soft px-5 py-4">
-              <h2 className="text-base font-semibold text-ink">Simulate WhatsApp inbound</h2>
+              <h2 className="text-base font-semibold text-ink">{tr("Simulate WhatsApp inbound", "Тестовое входящее сообщение WhatsApp")}</h2>
               <Button variant="ghost" size="sm" onClick={() => setSimOpen(false)}>
-                Close
+                {tr("Close", "Закрыть")}
               </Button>
             </div>
             <div className="space-y-4 p-5">
               <div>
-                <Label>From (phone)</Label>
+                <Label>{tr("From (phone)", "От кого (телефон)")}</Label>
                 <Input value={simFrom} onChange={(e) => setSimFrom(e.target.value)} className="w-full" />
               </div>
               <div>
-                <Label>Name</Label>
+                <Label>{tr("Name", "Имя")}</Label>
                 <Input value={simName} onChange={(e) => setSimName(e.target.value)} className="w-full" />
               </div>
               <div>
-                <Label>Message</Label>
+                <Label>{tr("Message", "Сообщение")}</Label>
                 <textarea
                   value={simBody}
                   onChange={(e) => setSimBody(e.target.value)}
@@ -168,10 +178,10 @@ export default function MessageInbox({
               </div>
               <div className="flex justify-end gap-2">
                 <Button variant="secondary" onClick={() => setSimOpen(false)}>
-                  Cancel
+                  {tr("Cancel", "Отмена")}
                 </Button>
                 <Button onClick={onSimulate} disabled={simBusy}>
-                  {simBusy ? "Simulating…" : "Send simulated message"}
+                  {simBusy ? tr("Simulating…", "Отправляем…") : tr("Send simulated message", "Отправить тестовое сообщение")}
                 </Button>
               </div>
             </div>
@@ -182,17 +192,17 @@ export default function MessageInbox({
       {displayed.length === 0 ? (
         <EmptyState
           icon={<MessageSquare className="h-5 w-5" />}
-          title="No conversations"
+          title={tr("No conversations", "Переписок нет")}
           description={
             channelFilter
-              ? `No conversations on ${CHANNEL[channelFilter]?.label ?? channelFilter} on this page.`
-              : "No inbound messages yet."
+              ? tr(`No conversations on ${CHANNEL[channelFilter]?.label ?? channelFilter} on this page.`, `На этой странице нет переписок в ${CHANNEL[channelFilter]?.label ?? channelFilter}.`)
+              : tr("No inbound messages yet.", "Входящих сообщений пока нет.")
           }
         />
       ) : (
         <Card className="overflow-hidden">
           <CardHeader
-            title="Conversations"
+            title={tr("Conversations", "Переписки")}
             count={total}
             icon={<MessageSquare className="h-3.5 w-3.5" />}
           />
@@ -222,7 +232,7 @@ export default function MessageInbox({
                           {thread.customerName ?? thread.fromJid}
                         </span>
                         {thread.unreadCount > 0 && (
-                          <Badge tone="danger">{thread.unreadCount} new</Badge>
+                          <Badge tone="danger">{thread.unreadCount} {tr("new", ruPlural(thread.unreadCount, "новое", "новых", "новых"))}</Badge>
                         )}
                         {thread.car && (
                           <span className="inline-flex max-w-[45%] items-center gap-1 truncate rounded-full bg-brand-600/10 px-2 py-0.5 text-[11px] font-medium text-brand-700">
@@ -236,12 +246,12 @@ export default function MessageInbox({
                       <p className="mt-1 line-clamp-2 text-xs text-ink-2">
                         {(() => {
                           const { kind, text } = parseChatBody(thread.latestBody);
-                          const tag = { voice: "🎤 Voice", image: "🖼️ Photo", video: "🎥 Video", file: "📎 Attachment", text: "" }[kind];
+                          const tag = { voice: tr("🎤 Voice", "🎤 Голосовое"), image: tr("🖼️ Photo", "🖼️ Фото"), video: tr("🎥 Video", "🎥 Видео"), file: tr("📎 Attachment", "📎 Файл"), text: "" }[kind];
                           return kind === "text" ? text : `${tag}${text ? ` · ${text}` : ""}`;
                         })()}
                       </p>
                       <div className="mt-1 text-[11px] text-ink-3 tnum">
-                        {thread.messageCount} message{thread.messageCount === 1 ? "" : "s"}
+                        {thread.messageCount} {tr(`message${thread.messageCount === 1 ? "" : "s"}`, ruPlural(thread.messageCount, "сообщение", "сообщения", "сообщений"))}
                         {thread.fromJid && (
                           <span className="ml-2 font-mono">{thread.fromJid}</span>
                         )}
@@ -256,14 +266,14 @@ export default function MessageInbox({
           {/* Pagination */}
           <div className="flex items-center justify-between border-t border-line-soft px-5 py-3 text-sm text-ink-2">
             <span className="tnum">
-              {start}–{end} of {total.toLocaleString()} conversations
+              {start}–{end} {tr("of", "из")} {total.toLocaleString()} {tr("conversations", ruPlural(total, "переписки", "переписок", "переписок"))}
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => navigate(page - 1)}
                 disabled={page <= 1}
                 className="rounded-field p-1.5 transition-colors hover:bg-sunken disabled:opacity-40"
-                aria-label="Previous page"
+                aria-label={tr("Previous page", "Предыдущая страница")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -274,7 +284,7 @@ export default function MessageInbox({
                 onClick={() => navigate(page + 1)}
                 disabled={page >= totalPages}
                 className="rounded-field p-1.5 transition-colors hover:bg-sunken disabled:opacity-40"
-                aria-label="Next page"
+                aria-label={tr("Next page", "Следующая страница")}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

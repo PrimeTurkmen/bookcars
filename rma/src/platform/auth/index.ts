@@ -357,12 +357,17 @@ export const {
           .limit(1);
         token.mustChangePassword = row?.mustChangePassword ?? false;
       } else if (trigger === "update" && token.sub) {
+        // Also refresh name and email: the account page changes them and calls update().
         const [row] = await db
-          .select({ mustChangePassword: user.mustChangePassword })
+          .select({ mustChangePassword: user.mustChangePassword, name: user.name, email: user.email })
           .from(user)
           .where(eq(user.id, token.sub))
           .limit(1);
         token.mustChangePassword = row?.mustChangePassword ?? false;
+        if (row) {
+          token.name = row.name;
+          token.email = row.email;
+        }
       }
       return token;
     },

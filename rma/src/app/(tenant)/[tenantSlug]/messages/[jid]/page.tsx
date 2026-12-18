@@ -5,12 +5,13 @@ import ConversationThread from "@/components/messaging/ConversationThread";
 import { getThreadByJid } from "@/modules/messaging/queries";
 import { getRentalForContactName } from "@/modules/rental/rental-context";
 import { Car } from "lucide-react";
+import { getServerLang } from "@/platform/i18n/lang";
 
 export const dynamic = "force-dynamic";
 
-function fmtDate(iso: string | null): string {
+function fmtDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export default async function ConversationPage({
@@ -27,6 +28,8 @@ export default async function ConversationPage({
   if (!t) notFound();
   if (!t.modules.includes("messages")) redirect(`/${tenantSlug}`);
 
+  const lang = await getServerLang();
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
   const thread = await getThreadByJid(t.id, jid);
   if (!thread) notFound();
 
@@ -48,13 +51,13 @@ export default async function ConversationPage({
           </span>
           {rentalCtx.brand && <span className="text-ink-3">{rentalCtx.brand}</span>}
           <span className={rentalCtx.active ? "text-emerald-600" : "text-ink-3"}>
-            {rentalCtx.active ? "on rent" : "past rental"}
+            {rentalCtx.active ? tr("on rent", "в аренде") : tr("past rental", "прошлая аренда")}
           </span>
-          <span className="text-ink-2">Return: {fmtDate(rentalCtx.returnDate)}</span>
+          <span className="text-ink-2">{tr("Return", "Возврат")}: {fmtDate(rentalCtx.returnDate, lang === "ru" ? "ru-RU" : "en-GB")}</span>
           {rentalCtx.responsible && (
-            <span className="text-ink-2">Assignee: <span className="font-medium text-ink">{rentalCtx.responsible}</span></span>
+            <span className="text-ink-2">{tr("Assignee", "Ответственный")}: <span className="font-medium text-ink">{rentalCtx.responsible}</span></span>
           )}
-          <span className="ml-auto text-[11px] text-ink-3">name match</span>
+          <span className="ml-auto text-[11px] text-ink-3">{tr("name match", "найдено по имени")}</span>
         </div>
       )}
       <ConversationThread thread={thread} tenantSlug={tenantSlug} />

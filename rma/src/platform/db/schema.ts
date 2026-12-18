@@ -686,7 +686,7 @@ export const vehicle = tenantTable(
     kaitenNotes: text("kaiten_notes"), // verbatim card description (sales spec)
     // Card image files. Public files.kaiten.ru URLs (no auth needed to load),
     // so the UI links straight to them. [{ url, name }], newest board order.
-    photos: jsonb("photos").$type<{ url: string; name: string }[]>(),
+    photos: jsonb("photos").$type<{ url: string; name: string; frame?: { x: number; y: number; zoom: number } }[]>(),
     // The board column the card sits in (e.g. "Stock", "BOOKED", "Stock (lux)",
     // "For sale") — provenance for the derived status and the lux/for-sale flag.
     kaitenColumn: text("kaiten_column"),
@@ -1021,6 +1021,7 @@ export const rental = tenantTable(
     returnDate: timestamp("return_date", { withTimezone: true }).notNull(),
     actualReturnDate: timestamp("actual_return_date", { withTimezone: true }),
     dailyRate: integer("daily_rate").notNull(),
+    rentalSubtotal: integer("rental_subtotal").notNull().default(0),
     totalDays: integer("total_days").notNull(),
     deposit: integer("deposit").notNull().default(0),
     total: integer("total").notNull(),
@@ -1061,6 +1062,8 @@ export const rental = tenantTable(
     // TARS contract identity (0080, e.g. "55606-3350") — the TARS sync
     // (integrations/tars) upserts on it; unique per tenant.
     tarsDocumentNumber: text("tars_document_number"),
+    // RMA agreement number YYYY-MMDD-N printed on the contract (see modules/rental/agreement-number.ts).
+    agreementNumber: text("agreement_number"),
     // Raw TARS contract status (ACTIVE | CLOSED) as last verified against TARS; null = never verified.
     tarsStatus: text("tars_status"),
     tarsClosedAt: timestamp("tars_closed_at", { withTimezone: true }),
@@ -1127,6 +1130,32 @@ export const rentalCharge = tenantTable(
     index("rental_charge_vehicle_time_idx").on(t.tenantId, t.vehicleId, t.occurredAt),
     index("rental_charge_outstanding_idx").on(t.tenantId, t.status, t.paymentDueAt),
     uniqueIndex("rental_charge_external_uniq").on(t.tenantId, t.kind, t.externalId),
+  ],
+);
+
+/** In-CRM contract signing requests; only the hash of the link token is stored. */
+export const rentalSignature = tenantTable(
+  "rental_signature",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "cascade" }),
+    rentalId: uuid("rental_id").notNull().references(() => rental.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    status: text("status").notNull().default("pending"), // pending | signed | cancelled
+    unsignedContractUrl: text("unsigned_contract_url").notNull(),
+    signedContractUrl: text("signed_contract_url"),
+    signerName: text("signer_name"),
+    signaturePng: text("signature_png"),
+    signerIp: text("signer_ip"),
+    signerUserAgent: text("signer_user_agent"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t: TenantExtraColumns) => [
+    index("rental_signature_rental_idx").on(t.tenantId, t.rentalId, t.createdAt),
+    uniqueIndex("rental_signature_token_uniq").on(t.tokenHash),
   ],
 );
 

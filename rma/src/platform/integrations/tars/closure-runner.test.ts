@@ -46,7 +46,7 @@ function run(flag: string) {
   const result = spawnSync(resolve("node_modules/.bin/tsx"), [resolve("scripts/tars-close.ts"), closure, flag, "--json"], {
     cwd: process.cwd(),
     encoding: "utf8",
-    env: { ...process.env, TARS_AGENT_BROWSER_CLI: cli, FAKE_TARS_STATE: state },
+    env: { ...process.env, TARS_AGENT_BROWSER_CLI: cli, TARS_CLOSE_CONFIRMATION: "CLOSE", FAKE_TARS_STATE: state },
     timeout: 30_000,
   });
   expect(result.stderr).toBe("");

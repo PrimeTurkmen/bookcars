@@ -22,7 +22,9 @@ import { addTimelineEvent, cancelTimelineEvent } from "@/modules/fleet/timeline-
 import { Button, Input, Select, Label, cx } from "@/components/ui";
 import { Modal, ModalFooter, ModalError } from "@/components/ui/Modal";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
-import { ru } from "@/lib/i18n/ru";
+import { authText } from "@/lib/i18n/ru";
+import { useLang } from "@/platform/i18n/client";
+import type { Lang } from "@/platform/i18n/dict";
 import {
   EVENT_TYPES,
   MS_DAY,
@@ -41,17 +43,15 @@ import {
   typeMeta,
 } from "./vehicle-timeline-ui";
 
-const t = ru.vehicleCalendar;
 
 type ViewMode = "month" | "week" | "day";
 
-const VIEWS: Array<{ id: ViewMode; label: string }> = [
-  { id: "month", label: t.views.month },
-  { id: "week", label: t.views.week },
-  { id: "day", label: t.views.day },
-];
+const VIEW_IDS: ViewMode[] = ["month", "week", "day"];
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS: Record<Lang, string[]> = {
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  ru: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+};
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** Visible window for a view — also the fetch window handed to the backend. */
@@ -70,20 +70,21 @@ function windowFor(view: ViewMode, anchor: Date): { from: Date; to: Date } {
   return { from, to };
 }
 
-function periodLabel(view: ViewMode, anchor: Date): string {
-  if (view === "day") return fmtDay(anchor);
+function periodLabel(view: ViewMode, anchor: Date, lang: Lang): string {
+  const loc = lang === "ru" ? "ru-RU" : "en-GB";
+  if (view === "day") return fmtDay(anchor, lang);
   if (view === "week") {
     const from = startOfWeek(anchor);
     const to = addDays(from, 6);
-    const left = from.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    const right = to.toLocaleDateString("en-GB", {
+    const left = from.toLocaleDateString(loc, { day: "numeric", month: "short" });
+    const right = to.toLocaleDateString(loc, {
       day: "numeric",
       month: "short",
       year: "numeric",
     });
     return `${left} – ${right}`;
   }
-  return anchor.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return anchor.toLocaleDateString(loc, { month: "long", year: "numeric" });
 }
 
 function shift(view: ViewMode, anchor: Date, dir: 1 | -1): Date {
@@ -127,6 +128,8 @@ export function VehicleCalendar({
   initialEvents: VehicleTimelineEvent[];
   initialView?: ViewMode;
 }) {
+  const lang = useLang();
+  const t = authText(lang).vehicleCalendar;
   const router = useRouter();
   const [view, setView] = useState<ViewMode>(initialView);
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
@@ -222,7 +225,7 @@ export function VehicleCalendar({
           role="group"
           aria-label={t.viewSwitchLabel}
         >
-          {VIEWS.map((v) => (
+          {VIEW_IDS.map((id) => ({ id, label: t.views[id] })).map((v) => (
             <button
               key={v.id}
               type="button"
@@ -251,7 +254,7 @@ export function VehicleCalendar({
             <ChevronLeft className="h-4 w-4" />
           </button>
           <span className="min-w-[190px] px-3 py-1.5 text-center text-sm font-medium capitalize text-ink tnum">
-            {periodLabel(view, anchor)}
+            {periodLabel(view, anchor, lang)}
           </span>
           <button
             type="button"
@@ -282,7 +285,7 @@ export function VehicleCalendar({
         aria-label={t.legend}
       >
         {EVENT_TYPES.map((type) => {
-          const meta = typeMeta(type);
+          const meta = typeMeta(type, lang);
           return (
             <li key={type} className="inline-flex items-center gap-1.5">
               <span className={cx("h-2.5 w-2.5 rounded-sm", meta.dot)} aria-hidden="true" />
@@ -382,6 +385,7 @@ function MonthGrid({
   today: Date;
   onSelect: (slot: Slot, el: HTMLElement) => void;
 }) {
+  const lang = useLang();
   const weekCount = Math.max(1, Math.round((to.getTime() - from.getTime()) / (7 * MS_DAY)));
   const weeks = Array.from({ length: weekCount }, (_, i) => addDays(from, i * 7));
 
@@ -389,7 +393,7 @@ function MonthGrid({
     <div className="overflow-x-auto">
       <div className="min-w-[720px]">
         <div className="grid grid-cols-7 border-b border-line">
-          {WEEKDAYS.map((d) => (
+          {WEEKDAYS[lang].map((d) => (
             <div
               key={d}
               className="px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-ink-3"
@@ -638,10 +642,12 @@ function EventBar({
   clippedLeft?: boolean;
   clippedRight?: boolean;
 }) {
-  const meta = typeMeta(slot.event.type);
+  const lang = useLang();
+  const t = authText(lang).vehicleCalendar;
+  const meta = typeMeta(slot.event.type, lang);
   const label = slot.event.title?.trim() || meta.label;
   // Type + status are always in the text, never colour alone.
-  const aria = `${meta.label}: ${label}. ${fmtPeriod(slot.start, slot.end)}${
+  const aria = `${meta.label}: ${label}. ${fmtPeriod(slot.start, slot.end, lang)}${
     slot.event.status ? `. ${t.status}: ${slot.event.status}` : ""
   }`;
 
@@ -689,8 +695,10 @@ function EventPopover({
   onClose: () => void;
   onCancelEvent: (eventId: string) => void | Promise<void>;
 }) {
+  const lang = useLang();
+  const t = authText(lang).vehicleCalendar;
   const ref = useRef<HTMLDivElement>(null);
-  const meta = typeMeta(slot.event.type);
+  const meta = typeMeta(slot.event.type, lang);
   const { event } = slot;
 
   useEffect(() => {
@@ -751,7 +759,7 @@ function EventPopover({
         <dl className="mt-2 space-y-1.5 text-xs">
           <div className="flex justify-between gap-3">
             <dt className="shrink-0 text-ink-3">{t.period}</dt>
-            <dd className="text-right text-ink-2">{fmtPeriod(slot.start, slot.end)}</dd>
+            <dd className="text-right text-ink-2">{fmtPeriod(slot.start, slot.end, lang)}</dd>
           </div>
           {event.status && (
             <div className="flex justify-between gap-3">
@@ -829,6 +837,8 @@ function AddEventModal({
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
+  const lang = useLang();
+  const t = authText(lang).vehicleCalendar;
   const [type, setType] = useState<VehicleTimelineEventType>("rental");
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState(() => {
@@ -881,7 +891,7 @@ function AddEventModal({
           >
             {EVENT_TYPES.map((tp) => (
               <option key={tp} value={tp}>
-                {typeMeta(tp).label}
+                {typeMeta(tp, lang).label}
               </option>
             ))}
           </Select>

@@ -23,6 +23,8 @@ import { recordHref } from "@/lib/return-navigation";
 import { DocumentPanel } from "@/components/documents/DocumentPanel";
 import { ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Trash2, Users } from "lucide-react";
 import type { customer as CustomerTable } from "@/platform/db/schema";
+import { useTr } from "@/platform/i18n/client";
+import { localizeKnown } from "./known-messages";
 
 type Customer = typeof CustomerTable.$inferSelect;
 
@@ -53,6 +55,7 @@ export default function CustomersList({
   tenantSlug: string;
 }) {
   const router = useRouter();
+  const tr = useTr();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [showModal, setShowModal] = useState(false);
@@ -91,7 +94,7 @@ export default function CustomersList({
   }
 
   async function handleDelete(customer: Customer) {
-    const confirmation = prompt("Type DELETE to permanently delete this unused customer");
+    const confirmation = prompt(tr("Type DELETE to permanently delete this unused customer", "Введите DELETE, чтобы навсегда удалить этого клиента без истории"));
     if (confirmation !== "DELETE") return;
     setDeletingId(customer.id);
     setDeleteError("");
@@ -99,13 +102,13 @@ export default function CustomersList({
     try {
       const result = await deleteCustomer(tenantId, customer.id, confirmation);
       if (result.error) {
-        setDeleteError(result.error);
+        setDeleteError(localizeKnown(tr, result.error));
         return;
       }
-      setNotice("Customer deleted");
+      setNotice(tr("Customer deleted", "Клиент удалён"));
       router.refresh();
     } catch {
-      setDeleteError("Customer deletion failed");
+      setDeleteError(tr("Customer deletion failed", "Не удалось удалить клиента"));
     } finally {
       setDeletingId(null);
     }
@@ -114,12 +117,12 @@ export default function CustomersList({
   return (
     <div aria-busy={isPending}>
       <PageHeader
-        title="Customers"
-        subtitle={`${total.toLocaleString()} customer${total === 1 ? "" : "s"} in your database`}
+        title={tr("Customers", "Клиенты")}
+        subtitle={tr(`${total.toLocaleString()} customer${total === 1 ? "" : "s"} in your database`, `Клиентов в базе: ${total.toLocaleString("ru-RU")}`)}
         icon={<Users className="h-4.5 w-4.5" />}
         action={
           <Button onClick={() => setShowModal(true)}>
-            <Plus className="h-4 w-4" /> Add customer
+            <Plus className="h-4 w-4" /> {tr("Add customer", "Добавить клиента")}
           </Button>
         }
       />
@@ -129,7 +132,7 @@ export default function CustomersList({
           tenantId={tenantId}
           customer={editCustomer ?? undefined}
           onClose={() => { setShowModal(false); setEditCustomer(null); }}
-          onCreated={() => { setNotice(editCustomer ? "Customer updated" : "Customer added"); router.refresh(); }}
+          onCreated={() => { setNotice(editCustomer ? tr("Customer updated", "Клиент сохранён") : tr("Customer added", "Клиент добавлен")); router.refresh(); }}
         />
       )}
 
@@ -152,14 +155,14 @@ export default function CustomersList({
       <form onSubmit={onSearch} className="mb-4 flex flex-wrap items-center gap-2">
         <Input
           type="search"
-          placeholder="Search name, phone or email…"
-          aria-label="Search customers by name, phone or email"
+          placeholder={tr("Search name, phone or email…", "Имя, телефон или email…")}
+          aria-label={tr("Search customers by name, phone or email", "Поиск клиентов по имени, телефону или email")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           className="w-full min-w-0 sm:w-80"
         />
         <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {isPending ? "Searching…" : "Search"}
+          {isPending ? tr("Searching…", "Ищем…") : tr("Search", "Найти")}
         </Button>
         {activeSearch && (
           <Button
@@ -171,7 +174,7 @@ export default function CustomersList({
               navigate(1, "");
             }}
           >
-            Clear
+            {tr("Clear", "Сбросить")}
           </Button>
         )}
       </form>
@@ -179,65 +182,75 @@ export default function CustomersList({
       {customers.length === 0 ? (
         <EmptyState
           icon={<Users className="h-5 w-5" />}
-          title="No customers found"
+          title={tr("No customers found", "Клиенты не найдены")}
           description={
             activeSearch
-              ? "No customers match that search. Try a different name, phone number or email."
-              : "Add your first customer to get started."
+              ? tr("No customers match that search. Try a different name, phone number or email.", "По этому запросу никого нет. Попробуйте другое имя, телефон или email.")
+              : tr("Add your first customer to get started.", "Добавьте первого клиента.")
           }
           action={
             !activeSearch ? (
               <Button onClick={() => setShowModal(true)}>
-                <Plus className="h-4 w-4" /> Add customer
+                <Plus className="h-4 w-4" /> {tr("Add customer", "Добавить клиента")}
               </Button>
-            ) : <Button variant="secondary" onClick={() => { setSearchInput(""); navigate(1, ""); }}>Clear search</Button>
+            ) : <Button variant="secondary" onClick={() => { setSearchInput(""); navigate(1, ""); }}>{tr("Clear search", "Сбросить поиск")}</Button>
           }
         />
       ) : (
         <Card className="overflow-hidden">
-          <CardHeader title="Customer directory" count={total} />
-          <Table>
+          <CardHeader title={tr("Customer directory", "Список клиентов")} count={total} />
+          <Table fixed className="min-w-[760px]">
+            <colgroup>
+              <col className="w-[19%]" />
+              <col className="w-[14%]" />
+              <col className="w-[17%]" />
+              <col className="w-[8%]" />
+              <col className="w-[10%]" />
+              <col />
+              <col className="w-[132px]" />
+            </colgroup>
             <thead>
               <tr>
-                <TH>Name</TH>
-                <TH>Phone</TH>
+                <TH>{tr("Name", "Имя")}</TH>
+                <TH>{tr("Phone", "Телефон")}</TH>
                 <TH>Email</TH>
-                <TH>Division</TH>
-                <TH>Source</TH>
-                <TH>Notes</TH>
-                <TH>Actions</TH>
+                <TH>{tr("Division", "Направление")}</TH>
+                <TH>{tr("Source", "Источник")}</TH>
+                <TH>{tr("Notes", "Заметки")}</TH>
+                <TH className="px-2 text-right">{tr("Actions", "Действия")}</TH>
               </tr>
             </thead>
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id} className="transition-colors hover:bg-sunken/50">
-                  <TD className="min-w-40 font-medium text-ink">
+                  <TD className="font-medium text-ink">
                     <Link
                       href={recordHref(`/${tenantSlug}/customers/${c.id}`, returnTo)}
-                      className="hover:text-brand-700 hover:underline"
+                      className="block truncate hover:text-brand-700 hover:underline"
+                      title={c.name}
                     >
                       {c.name}
                     </Link>
                   </TD>
-                  <TD className="whitespace-nowrap tnum">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:text-brand-700 hover:underline">{c.phone}</a> : "—"}</TD>
-                  <TD>{c.email ? <a href={`mailto:${c.email}`} className="hover:text-brand-700 hover:underline">{c.email}</a> : "—"}</TD>
+                  <TD className="truncate tnum" title={c.phone ?? undefined}>{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:text-brand-700 hover:underline">{c.phone}</a> : "—"}</TD>
+                  <TD className="truncate" title={c.email ?? undefined}>{c.email ? <a href={`mailto:${c.email}`} className="hover:text-brand-700 hover:underline">{c.email}</a> : "—"}</TD>
                   <TD>
-                    <Badge tone={c.division === "rent" ? "info" : "brand"}>{c.division}</Badge>
+                    <Badge tone={c.division === "rent" ? "info" : "brand"}>{c.division === "rent" ? tr("rent", "аренда") : c.division === "lease" ? tr("lease", "лизинг") : c.division}</Badge>
                   </TD>
                   <TD>
                     {c.source ? (
-                      <Badge tone={SOURCE_TONE[c.source] ?? "neutral"}>{c.source}</Badge>
+                      <Badge tone={SOURCE_TONE[c.source] ?? "neutral"}>{c.source === "walk_in" ? tr("walk_in", "пришёл в офис") : c.source}</Badge>
                     ) : (
                       "—"
                     )}
                   </TD>
-                  <TD className="max-w-xs truncate" title={c.notes ?? undefined}>{c.notes || "—"}</TD>
-                  <TD>
-                    <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => setEditCustomer(c)} className={cx(ICON_BTN, "text-ink-3 hover:bg-sunken hover:text-ink")} aria-label={`Edit ${c.name}`} title="Edit customer">
+                  <TD className="truncate" title={c.notes ?? undefined}>{c.notes || "—"}</TD>
+                  <TD className="px-2">
+                    <div className="flex items-center justify-end gap-0.5">
+                    <button type="button" onClick={() => setEditCustomer(c)} className={cx(ICON_BTN, "text-ink-3 hover:bg-sunken hover:text-ink")} aria-label={tr(`Edit ${c.name}`, `Изменить: ${c.name}`)} title={tr("Edit customer", "Изменить клиента")}>
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button type="button" onClick={() => handleDelete(c)} disabled={deletingId === c.id} className={cx(ICON_BTN, "text-danger hover:bg-rose-50")} aria-label={`Delete ${c.name}`} title="Delete customer">
+                    <button type="button" onClick={() => handleDelete(c)} disabled={deletingId === c.id} className={cx(ICON_BTN, "text-danger hover:bg-rose-50")} aria-label={tr(`Delete ${c.name}`, `Удалить: ${c.name}`)} title={tr("Delete customer", "Удалить клиента")}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                     <button
@@ -248,8 +261,8 @@ export default function CustomersList({
                           ? "bg-brand-50 text-brand-700"
                           : "text-ink-3 hover:bg-sunken hover:text-ink-2"
                       )}
-                      aria-label="Documents"
-                      title="Documents"
+                      aria-label={tr("Documents", "Документы")}
+                      title={tr("Documents", "Документы")}
                     >
                       <Paperclip className="h-4 w-4" />
                     </button>
@@ -263,14 +276,14 @@ export default function CustomersList({
           {/* Pagination controls */}
           <div className="flex items-center justify-between border-t border-line-soft px-5 py-3 text-sm text-ink-2">
             <span className="tnum">
-              {start}–{end} of {total.toLocaleString()}
+              {start}–{end} {tr("of", "из")} {total.toLocaleString()}
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => navigate(page - 1)}
                 disabled={page <= 1 || isPending}
                 className="rounded-field p-1.5 transition-colors hover:bg-sunken disabled:opacity-40"
-                aria-label="Previous page"
+                aria-label={tr("Previous page", "Предыдущая страница")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -281,7 +294,7 @@ export default function CustomersList({
                 onClick={() => navigate(page + 1)}
                 disabled={page >= totalPages || isPending}
                 className="rounded-field p-1.5 transition-colors hover:bg-sunken disabled:opacity-40"
-                aria-label="Next page"
+                aria-label={tr("Next page", "Следующая страница")}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

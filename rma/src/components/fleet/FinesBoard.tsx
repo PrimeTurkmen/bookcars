@@ -4,6 +4,15 @@ import { useState } from "react";
 import { Siren, RefreshCw, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { checkVehicleFines, type FinesCheckResult } from "@/app/(tenant)/[tenantSlug]/fines/actions";
 import type { RtaFine } from "@/platform/integrations/rta/client";
+import { useTr } from "@/platform/i18n/client";
+
+function ruPlural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
 
 type VehicleRow = { id: string; plate: string; label: string; checkable: boolean };
 type State = { status: "idle" | "loading" | "done" | "error"; data?: FinesCheckResult };
@@ -11,6 +20,8 @@ type State = { status: "idle" | "loading" | "done" | "error"; data?: FinesCheckR
 export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles: VehicleRow[] }) {
   const [states, setStates] = useState<Record<string, State>>({});
   const [checkingAll, setCheckingAll] = useState(false);
+  const tr = useTr();
+  const finesWord = (n: number) => tr(`fine${n === 1 ? "" : "s"}`, ruPlural(n, "штраф", "штрафа", "штрафов"));
 
   async function check(id: string) {
     setStates((s) => ({ ...s, [id]: { status: "loading" } }));
@@ -20,7 +31,7 @@ export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles:
     } catch (e) {
       setStates((s) => ({
         ...s,
-        [id]: { status: "error", data: { ok: false, error: e instanceof Error ? e.message : "failed" } },
+        [id]: { status: "error", data: { ok: false, error: e instanceof Error ? e.message : tr("failed", "не удалось проверить") } },
       }));
     }
   }
@@ -45,11 +56,13 @@ export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles:
       {/* Salik strip — honest status, not a dead page */}
       <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-sm">
         <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-          <Siren className="h-4 w-4 text-brand-600" /> Salik tolls
+          <Siren className="h-4 w-4 text-brand-600" /> {tr("Salik tolls", "Проезды Salik")}
         </span>
         <span className="text-ink-2">
-          Use Charges for assigned Salik records, payments and statements. The Salik feed needs the account
-          configured on the server; the RTA lookup below checks real plates.
+          {tr(
+            "Use Charges for assigned Salik records, payments and statements. The Salik feed needs the account configured on the server; the RTA lookup below checks real plates.",
+            "Проезды Salik, оплаты и отчёты — в разделе «Начисления». Для загрузки Salik на сервере нужен аккаунт Salik. Проверка RTA ниже работает по настоящим номерам машин.",
+          )}
         </span>
         <button
           type="button"
@@ -58,13 +71,13 @@ export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles:
           className="ml-auto inline-flex items-center gap-1.5 rounded-field bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {checkingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          Check all cars (RTA)
+          {tr("Check all cars (RTA)", "Проверить все машины (RTA)")}
         </button>
       </div>
 
       {totalFines > 0 && (
         <div className="rounded-card border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-          {totalFines} open fine{totalFines === 1 ? "" : "s"} · {totalAed.toLocaleString("en-AE")} AED total
+          {totalFines} {tr(`open fine${totalFines === 1 ? "" : "s"}`, ruPlural(totalFines, "неоплаченный штраф", "неоплаченных штрафа", "неоплаченных штрафов"))} · {tr(`${totalAed.toLocaleString("en-AE")} AED total`, `всего ${totalAed.toLocaleString("en-AE")} AED`)}
         </div>
       )}
 
@@ -82,28 +95,28 @@ export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles:
                   {st.status === "done" && st.data?.ok && (
                     st.data.result.fines.length === 0 ? (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
-                        <CheckCircle2 className="h-4 w-4" /> No open fines
+                        <CheckCircle2 className="h-4 w-4" /> {tr("No open fines", "Штрафов нет")}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600">
                         <AlertTriangle className="h-4 w-4" />
-                        {st.data.result.fines.length} fine{st.data.result.fines.length === 1 ? "" : "s"} ·{" "}
+                        {st.data.result.fines.length} {finesWord(st.data.result.fines.length)} ·{" "}
                         {st.data.result.totalAmount.toLocaleString("en-AE")} AED
                       </span>
                     )
                   )}
                   {st.status === "error" && (
-                    <span className="text-xs text-amber-700">{st.data && !st.data.ok ? st.data.error : "failed"}</span>
+                    <span className="text-xs text-amber-700">{st.data && !st.data.ok ? st.data.error : tr("failed", "не удалось проверить")}</span>
                   )}
                   <button
                     type="button"
                     onClick={() => check(v.id)}
                     disabled={!v.checkable || st.status === "loading"}
                     className="inline-flex items-center gap-1.5 rounded-field border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-2 hover:bg-sunken hover:text-ink disabled:opacity-40"
-                    title={v.checkable ? "Check RTA payable fines" : "Plate format not checkable via RTA"}
+                    title={v.checkable ? tr("Check RTA payable fines", "Проверить штрафы RTA к оплате") : tr("Plate format not checkable via RTA", "Номер такого формата в RTA проверить нельзя")}
                   >
                     {st.status === "loading" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                    Check RTA
+                    {tr("Check RTA", "Проверить RTA")}
                   </button>
                 </div>
               </div>
@@ -111,12 +124,12 @@ export function FinesBoard({ tenantId, vehicles }: { tenantId: string; vehicles:
                 <table className="w-full border-t border-line-soft text-xs">
                   <thead>
                     <tr className="text-left text-ink-3">
-                      <th className="px-4 py-2 font-medium">Date</th>
-                      <th className="px-4 py-2 font-medium">Description</th>
-                      <th className="px-4 py-2 font-medium">Source</th>
-                      <th className="px-4 py-2 font-medium">Ref №</th>
+                      <th className="px-4 py-2 font-medium">{tr("Date", "Дата")}</th>
+                      <th className="px-4 py-2 font-medium">{tr("Description", "Описание")}</th>
+                      <th className="px-4 py-2 font-medium">{tr("Source", "Источник")}</th>
+                      <th className="px-4 py-2 font-medium">{tr("Ref №", "Номер")}</th>
                       <th className="px-4 py-2 text-right font-medium">AED</th>
-                      <th className="px-4 py-2 text-right font-medium">Points</th>
+                      <th className="px-4 py-2 text-right font-medium">{tr("Points", "Баллы")}</th>
                     </tr>
                   </thead>
                   <tbody>

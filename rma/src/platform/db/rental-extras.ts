@@ -12,6 +12,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { tenantTable } from "./tenant-table";
 import { tenant, vehicle } from "./schema";
 import type * as fullSchema from "./schema";
+import { rentalPeriodSubtotal } from "@/modules/rental/pricing";
 
 /** Column map handed to tenantTable's extras callback (same shape pgTable
  * passes to its third argument — indexable config columns). */
@@ -99,6 +100,14 @@ export async function quoteRental(
     )
     .orderBy(desc(priceTier.minDays))
     .limit(1);
+  if (channel === "b2c") {
+    const [rates] = await db.select({ dailyRate: vehicle.dailyRate, weeklyRate: vehicle.weeklyRate, monthlyRate: vehicle.monthlyRate })
+      .from(vehicle).where(and(eq(vehicle.tenantId, tenantId), eq(vehicle.id, vehicleId))).limit(1);
+    const subtotal = rates ? rentalPeriodSubtotal(days, rates) : 0;
+    if (rates && subtotal > 0) {
+      return { dailyRate: rates.dailyRate, days, subtotal, deposit: tier?.deposit ?? null, cardoo: tier?.cardoo ?? null };
+    }
+  }
   if (!tier) throw new Error(`No price tier for vehicle=${vehicleId} channel=${channel} days=${days}`);
   return { dailyRate: tier.dailyRate, days, subtotal: tier.dailyRate * days, deposit: tier.deposit, cardoo: tier.cardoo };
 }

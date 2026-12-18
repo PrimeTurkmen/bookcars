@@ -136,6 +136,9 @@ export function FleetSchedulerBoard({
   tenantSlug: string;
   lang: Lang;
 }) {
+  const tr = (en: string, ru: string) => (lang === "ru" ? ru : en);
+  const statusLabel = (status: string) =>
+    ({ reserved: tr("Reserved", "Бронь"), active: tr("Active", "В аренде"), overdue: tr("Overdue", "Просрочена"), returned: tr("Returned", "Возвращена"), completed: tr("Completed", "Завершена"), cancelled: tr("Cancelled", "Отменена") } as Record<string, string>)[status] ?? status;
   const router = useRouter();
   const schedulerRef = useRef<{ control: { scrollTo?: (d: string) => void } | null }>(null);
   const [mounted, setMounted] = useState(false);
@@ -328,7 +331,7 @@ export function FleetSchedulerBoard({
         resource: s.rental.vehicleId,
         start: ymd(start),
         end: ymd(endExcl),
-        text: longTerm ? `Long-term · ${tagText}` : dispStatus === "overdue" ? `⚠ ${tagText}` : tagText,
+        text: longTerm ? `${tr("Long-term", "Долгосрочная")} · ${tagText}` : dispStatus === "overdue" ? `⚠ ${tagText}` : tagText,
         backColor: STATUS_COLOR[dispStatus] ?? "#64748b",
         fontColor: "#ffffff",
         borderColor: "darker",
@@ -358,7 +361,7 @@ export function FleetSchedulerBoard({
   async function applyMove(tags: Tags | undefined, newStartYmd: string, newEndExclYmd: string) {
     if (!tags) return;
     if (!tags.editable) {
-      setMsg("That booking is display-only (imported from the sheet or already closed).");
+      setMsg(tr("That booking is display-only (imported from the sheet or already closed).", "Эту бронь изменить нельзя: она импортирована из таблицы или уже закрыта."));
       router.refresh();
       return;
     }
@@ -366,9 +369,9 @@ export function FleetSchedulerBoard({
     setMsg(null);
     try {
       const res = await moveRentalDates(tenantId, actorId, tags.rentalId, newStartYmd, newEndExclYmd);
-      if (!res.ok) setMsg(res.error ?? "Couldn't reschedule");
+      if (!res.ok) setMsg(res.error ?? tr("Couldn't reschedule", "Не удалось перенести"));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't reschedule");
+      setMsg(e instanceof Error ? e.message : tr("Couldn't reschedule", "Не удалось перенести"));
     } finally {
       setBusy(false);
       router.refresh(); // resync from the server (also reverts a rejected drag)
@@ -398,7 +401,7 @@ export function FleetSchedulerBoard({
   async function saveDates() {
     if (!selected) return;
     if (!editStart || !editEnd || editEnd < editStart) {
-      setDetailMsg("Invalid date range");
+      setDetailMsg(tr("Invalid date range", "Неверный период"));
       return;
     }
     setBusy(true);
@@ -406,12 +409,12 @@ export function FleetSchedulerBoard({
     try {
       const res = await moveRentalDates(tenantId, actorId, selected.rentalId, editStart, endExclYmd(editEnd));
       if (!res.ok) {
-        setDetailMsg(res.error ?? "Couldn't reschedule");
+        setDetailMsg(res.error ?? tr("Couldn't reschedule", "Не удалось перенести"));
         return;
       }
       closeDetail();
     } catch (e) {
-      setDetailMsg(e instanceof Error ? e.message : "Couldn't reschedule");
+      setDetailMsg(e instanceof Error ? e.message : tr("Couldn't reschedule", "Не удалось перенести"));
     } finally {
       setBusy(false);
       router.refresh();
@@ -426,7 +429,7 @@ export function FleetSchedulerBoard({
       await startRental(tenantId, actorId, selected.rentalId, tenantSlug);
       closeDetail();
     } catch (e) {
-      setDetailMsg(e instanceof Error ? e.message : "Start failed");
+      setDetailMsg(e instanceof Error ? e.message : tr("Start failed", "Не удалось начать аренду"));
     } finally {
       setBusy(false);
       router.refresh();
@@ -442,7 +445,7 @@ export function FleetSchedulerBoard({
       await cancelRental(tenantId, actorId, selected.rentalId, tenantSlug);
       closeDetail();
     } catch (e) {
-      setDetailMsg(e instanceof Error ? e.message : "Cancel failed");
+      setDetailMsg(e instanceof Error ? e.message : tr("Cancel failed", "Не удалось отменить"));
     } finally {
       setBusy(false);
       router.refresh();
@@ -451,15 +454,15 @@ export function FleetSchedulerBoard({
 
   if (!mounted) {
     return (
-      <div className="rounded-card border border-line bg-surface p-6 text-sm text-ink-3">Loading fleet board…</div>
+      <div className="rounded-card border border-line bg-surface p-6 text-sm text-ink-3">{tr("Loading fleet board…", "Загружаем календарь…")}</div>
     );
   }
 
   return (
     <div className="min-w-0 rounded-card border border-line bg-surface p-2">
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mb-2 flex flex-wrap items-center gap-2 bg-surface px-1 py-2 text-[11px] text-ink-2 sm:gap-3 lg:static lg:py-0">
-        <span className="hidden font-semibold text-ink sm:inline">Fleet board</span>
-        <span className="inline-flex min-h-11 overflow-hidden rounded-field border border-line" aria-label="Calendar view">
+        <span className="hidden font-semibold text-ink sm:inline">{tr("Fleet board", "Календарь автопарка")}</span>
+        <span className="inline-flex min-h-11 overflow-hidden rounded-field border border-line" aria-label={tr("Calendar view", "Вид календаря")}>
           {(["list", "board"] as const).map((value) => (
             <button
               key={value}
@@ -479,8 +482,8 @@ export function FleetSchedulerBoard({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Plate, make, model…"
-            aria-label="Search cars"
+            placeholder={tr("Plate, make, model…", "Госномер, марка, модель…")}
+            aria-label={tr("Search cars", "Поиск машин")}
             className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 sm:w-40 sm:text-[11px]"
           />
         </label>
@@ -497,7 +500,7 @@ export function FleetSchedulerBoard({
               aria-pressed={!off}
             >
               <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: STATUS_COLOR[key] }} />
-              {label}
+              {statusLabel(key) === key ? label : statusLabel(key)}
             </button>
           );
         })}
@@ -517,8 +520,10 @@ export function FleetSchedulerBoard({
           </select>
         </label>
         <span className="text-ink-3">
-          · {resources.length} cars · % = booked days in window
-          {shownView === "board" ? " · drag/resize to reschedule · click for details" : " · tap a booking for details"}
+          {tr(`· ${resources.length} cars · % = booked days in window`, `· машин: ${resources.length} · % = занятые дни за период`)}
+          {shownView === "board"
+            ? tr(" · drag/resize to reschedule · click for details", " · перетащите или растяните бронь, чтобы перенести · нажмите для деталей")
+            : tr(" · tap a booking for details", " · нажмите на бронь для деталей")}
         </span>
         {busy && <span className="text-brand-600">{t(lang, "fleet.saving")}</span>}
       </div>
@@ -610,7 +615,7 @@ export function FleetSchedulerBoard({
               </li>
             );
           })}
-          {!visibleVehicles.length && <li className="p-4 text-sm text-ink-3">No cars match.</li>}
+          {!visibleVehicles.length && <li className="p-4 text-sm text-ink-3">{tr("No cars match.", "Машин не найдено.")}</li>}
         </ul>
       )}
 
@@ -619,6 +624,7 @@ export function FleetSchedulerBoard({
           ref={schedulerRef as never}
           startDate={startDate}
           days={days}
+          locale={lang === "ru" ? "ru-ru" : "en-us"}
           scale="Day"
           timeHeaders={[{ groupBy: "Month" }, { groupBy: "Day", format: "d" }]}
           cellWidth={phone ? 30 : 34}
@@ -689,17 +695,17 @@ export function FleetSchedulerBoard({
         const canAct = selected.source === "rental" && selected.editable && (isReserved || isActive);
         return (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-          <div className="absolute inset-0 bg-ink/40" role="button" aria-label="Close" onClick={closeDetail} />
+          <div className="absolute inset-0 bg-ink/40" role="button" aria-label={tr("Close", "Закрыть")} onClick={closeDetail} />
           <div className="mobile-sheet relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-card border border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-pop sm:max-w-md sm:rounded-card sm:pb-0">
             <div className="flex items-center justify-between border-b border-line-soft px-5 py-3">
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-sm" style={{ background: STATUS_COLOR[selected.status] ?? "#64748b" }} />
                 <h3 className="text-sm font-semibold text-ink">{selected.customerName}</h3>
               </div>
-              <button onClick={closeDetail} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded text-ink-3 hover:bg-sunken hover:text-ink">✕</button>
+              <button onClick={closeDetail} aria-label={tr("Close", "Закрыть")} className="flex h-11 w-11 items-center justify-center rounded text-ink-3 hover:bg-sunken hover:text-ink">✕</button>
             </div>
             <div className="space-y-2 px-5 py-4 text-sm">
-              <div className="flex justify-between"><span className="text-ink-3">Car</span><span className="text-ink">{selected.vehicleName}</span></div>
+              <div className="flex justify-between"><span className="text-ink-3">{tr("Car", "Машина")}</span><span className="text-ink">{selected.vehicleName}</span></div>
               {editing ? (
                 <div className="space-y-2 rounded-field border border-line bg-sunken p-3">
                   <div className="flex items-center justify-between gap-3">
@@ -727,13 +733,13 @@ export function FleetSchedulerBoard({
                   </div>
                 </div>
               ) : (
-                <div className="flex justify-between"><span className="text-ink-3">Dates</span><span className="text-ink tnum">{selected.startYmd} → {selected.longTerm ? "open-ended" : selected.endYmd}</span></div>
+                <div className="flex justify-between"><span className="text-ink-3">{tr("Dates", "Даты")}</span><span className="text-ink tnum">{selected.startYmd} → {selected.longTerm ? tr("open-ended", "без даты окончания") : selected.endYmd}</span></div>
               )}
               {selected.salesAgentName && (
-                <div className="flex justify-between"><span className="text-ink-3">Booked by</span><span className="text-ink">{selected.salesAgentName}</span></div>
+                <div className="flex justify-between"><span className="text-ink-3">{tr("Booked by", "Оформил")}</span><span className="text-ink">{selected.salesAgentName}</span></div>
               )}
-              <div className="flex justify-between"><span className="text-ink-3">Status</span><span className="capitalize text-ink">{selected.longTerm ? "long-term" : selected.status}</span></div>
-              <div className="flex justify-between"><span className="text-ink-3">Type</span><span className="text-ink">{selected.source === "rental" ? "Platform rental" : "Imported (sheet)"}</span></div>
+              <div className="flex justify-between"><span className="text-ink-3">{tr("Status", "Статус")}</span><span className="capitalize text-ink">{selected.longTerm ? tr("long-term", "долгосрочная") : statusLabel(selected.status)}</span></div>
+              <div className="flex justify-between"><span className="text-ink-3">{tr("Type", "Тип")}</span><span className="text-ink">{selected.source === "rental" ? tr("Platform rental", "Аренда в CRM") : tr("Imported (sheet)", "Импорт из таблицы")}</span></div>
               {detailMsg && (
                 <div className="rounded-field border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
                   {detailMsg}
@@ -805,23 +811,23 @@ export function FleetSchedulerBoard({
                     href={`/${tenantSlug}/rentals/${selected.rentalId}#chat`}
                     className="inline-flex items-center gap-1.5 rounded-field border border-line bg-surface min-h-11 px-3 py-2 text-sm font-medium text-ink-2 hover:bg-sunken hover:text-ink"
                   >
-                    <MessageSquare className="h-4 w-4" /> Chat
+                    <MessageSquare className="h-4 w-4" /> {tr("Chat", "Чат")}
                   </Link>
                   <Link
                     href={`/${tenantSlug}/rentals/${selected.rentalId}#return-checklist`}
                     className="inline-flex items-center gap-1.5 rounded-field border border-line bg-surface min-h-11 px-3 py-2 text-sm font-medium text-ink-2 hover:bg-sunken hover:text-ink"
                   >
-                    <ClipboardCheck className="h-4 w-4" /> Return checklist
+                    <ClipboardCheck className="h-4 w-4" /> {tr("Return checklist", "Чек-лист возврата")}
                   </Link>
                   <Link
                     href={`/${tenantSlug}/rentals/${selected.rentalId}`}
                     className="rounded-field bg-brand-600 min-h-11 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
                   >
-                    Open rental →
+                    {tr("Open rental →", "Открыть аренду →")}
                   </Link>
                 </>
               ) : (
-                <span className="text-xs text-ink-3">Display-only — imported from the coordination sheet.</span>
+                <span className="text-xs text-ink-3">{tr("Display-only — imported from the coordination sheet.", "Только просмотр — импортировано из таблицы.")}</span>
               )}
             </div>
           </div>

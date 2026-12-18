@@ -12,6 +12,7 @@ import { assertNotPreviewMode } from "@/platform/tenancy/guard";
 import { requireAuth } from "@/platform/auth/authorization";
 import { getTenantBySlug } from "@/platform/auth/tenant";
 import { canManageMessagingForTenant } from "./policies";
+import { getServerTr } from "@/platform/i18n/lang";
 
 /**
  * Shape a stable UUID from a JID so a thread without a linked customer still
@@ -59,9 +60,10 @@ export async function queueThreadReply(
   body: string,
   mediaRef?: OutboundMediaRef,
 ): Promise<void> {
+  const tr = await getServerTr();
   const trimmed = body.trim();
-  if (!trimmed && !mediaRef) throw new Error("Message cannot be empty");
-  if (!jid) throw new Error("Missing conversation");
+  if (!trimmed && !mediaRef) throw new Error(tr("Message cannot be empty", "Сообщение не может быть пустым"));
+  if (!jid) throw new Error(tr("Missing conversation", "Переписка не найдена"));
 
   const t = await getTenantBySlug(slug);
   if (!t) throw new Error("Forbidden: not a member of this tenant");
@@ -109,7 +111,10 @@ export async function queueThreadReply(
     }
     if (!brandLine) {
       throw new Error(
-        "No WhatsApp line is configured for this workspace yet — connect the WhatsApp observer before replying."
+        tr(
+          "No WhatsApp line is configured for this workspace yet — connect the WhatsApp observer before replying.",
+          "Номер WhatsApp ещё не подключён. Подключите WhatsApp, затем отвечайте.",
+        ),
       );
     }
 

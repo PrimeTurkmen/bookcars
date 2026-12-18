@@ -24,6 +24,8 @@ import { getRentVehicles } from "@/modules/rental/queries";
 import { startRental, completeRental, cancelRental } from "@/modules/rental/actions";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { TarsStateBadge } from "@/components/rental/TarsStateBadge";
+import { useLang, useTr } from "@/platform/i18n/client";
+import { serverMessage } from "@/components/rental/server-message";
 
 type Rental = {
   id: string;
@@ -53,6 +55,14 @@ type RentalRow = {
 
 type VehicleOption = { id: string; make: string; model: string; plate: string; dailyRate?: number };
 
+const STATUS_LABEL: Record<string, [string, string]> = {
+  reserved: ["Reserved", "Забронирована"],
+  active: ["Active", "Активна"],
+  returned: ["Returned", "Возвращена"],
+  completed: ["Completed", "Завершена"],
+  cancelled: ["Cancelled", "Отменена"],
+};
+
 const STATUS_TONE: Record<string, BadgeTone> = {
   reserved: "warning",
   active: "success",
@@ -72,6 +82,8 @@ export default function RentalsList({
   tenantId: string;
   actorId?: string;
 }) {
+  const tr = useTr();
+  const lang = useLang();
   const [showModal, setShowModal] = useState(false);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [docRental, setDocRental] = useState<RentalRow | null>(null);
@@ -96,10 +108,10 @@ export default function RentalsList({
           setVehicles(v as VehicleOption[]);
         })
         .catch((e) =>
-          setError(e instanceof Error ? e.message : "Failed to load vehicles.")
+          setError(e instanceof Error ? serverMessage(tr, e.message) : lang === "ru" ? "Не удалось загрузить машины." : "Failed to load vehicles.")
         );
     }
-  }, [showModal, tenantId]);
+  }, [showModal, tenantId, lang]);
 
   async function handleStart(r: RentalRow) {
     setBusy(`start-${r.rental.id}`);
@@ -110,7 +122,7 @@ export default function RentalsList({
         prev.map((x) => (x.rental.id === r.rental.id ? { ...x, rental: { ...x.rental, status: "active" } } : x))
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Start failed");
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Start failed", "Не удалось выдать машину"));
     } finally {
       setBusy(null);
     }
@@ -124,8 +136,11 @@ export default function RentalsList({
     const balanceDue = Number(r.rental.balanceDue) || 0;
     const confirmMsg =
       balanceDue > 0
-        ? `This rental still owes ${balanceDue}. Completing will write off the outstanding balance. Continue?`
-        : "Complete this rental?";
+        ? tr(
+            `This rental still owes ${balanceDue}. Completing will write off the outstanding balance. Continue?`,
+            `По аренде остался долг ${balanceDue}. При завершении долг будет списан. Продолжить?`,
+          )
+        : tr("Complete this rental?", "Завершить аренду?");
     if (!confirm(confirmMsg)) return;
     setBusy(`complete-${r.rental.id}`);
     setError(null);
@@ -139,14 +154,14 @@ export default function RentalsList({
         )
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Complete failed");
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Complete failed", "Не удалось завершить аренду"));
     } finally {
       setBusy(null);
     }
   }
 
   async function handleCancel(r: RentalRow) {
-    if (!confirm("Cancel this rental?")) return;
+    if (!confirm(tr("Cancel this rental?", "Отменить аренду?"))) return;
     setBusy(`cancel-${r.rental.id}`);
     setError(null);
     try {
@@ -155,7 +170,7 @@ export default function RentalsList({
         prev.map((x) => (x.rental.id === r.rental.id ? { ...x, rental: { ...x.rental, status: "cancelled" } } : x))
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cancel failed");
+      setError(e instanceof Error ? serverMessage(tr, e.message) : tr("Cancel failed", "Не удалось отменить аренду"));
     } finally {
       setBusy(null);
     }
@@ -172,7 +187,7 @@ export default function RentalsList({
             onClick={() => handleStart(r)}
             disabled={busy === `start-${id}`}
             className={cx(ICON_BTN, "text-success hover:bg-success-soft")}
-            title="Start rental"
+            title={tr("Start rental", "Выдать машину")}
           >
             <Play className="h-4 w-4" />
           </button>
@@ -180,7 +195,7 @@ export default function RentalsList({
             onClick={() => handleCancel(r)}
             disabled={busy === `cancel-${id}`}
             className={cx(ICON_BTN, "text-ink-3 hover:bg-sunken hover:text-ink-2")}
-            title="Cancel"
+            title={tr("Cancel", "Отмена")}
           >
             <XCircle className="h-4 w-4" />
           </button>
@@ -194,7 +209,7 @@ export default function RentalsList({
             <button
               onClick={() => setPaymentRental(r)}
               className={cx(ICON_BTN, "text-success hover:bg-success-soft")}
-              title="Record payment"
+              title={tr("Record payment", "Принять оплату")}
             >
               <Banknote className="h-4 w-4" />
             </button>
@@ -202,7 +217,7 @@ export default function RentalsList({
           <button
             onClick={() => handleReturn(r)}
             className={cx(ICON_BTN, "text-info hover:bg-info-soft")}
-            title="Process return"
+            title={tr("Process return", "Оформить возврат")}
           >
             <RotateCcw className="h-4 w-4" />
           </button>
@@ -216,7 +231,7 @@ export default function RentalsList({
             <button
               onClick={() => setPaymentRental(r)}
               className={cx(ICON_BTN, "text-success hover:bg-success-soft")}
-              title="Record payment"
+              title={tr("Record payment", "Принять оплату")}
             >
               <Banknote className="h-4 w-4" />
             </button>
@@ -225,7 +240,7 @@ export default function RentalsList({
             onClick={() => handleComplete(r)}
             disabled={busy === `complete-${id}`}
             className={cx(ICON_BTN, "text-success hover:bg-success-soft")}
-            title="Complete"
+            title={tr("Complete", "Завершить")}
           >
             <CheckCircle2 className="h-4 w-4" />
           </button>
@@ -238,12 +253,12 @@ export default function RentalsList({
   return (
     <div>
       <PageHeader
-        title="Rentals"
-        subtitle={`${rows.length} rental${rows.length === 1 ? "" : "s"} on record`}
+        title={tr("Rentals", "Аренды")}
+        subtitle={tr(`${rows.length} rental${rows.length === 1 ? "" : "s"} on record`, `Всего аренд: ${rows.length}`)}
         icon={<KeyRound className="h-4.5 w-4.5" />}
         action={
           <Button onClick={() => setShowModal(true)}>
-            <Plus className="h-4 w-4" /> Create rental
+            <Plus className="h-4 w-4" /> {tr("Create rental", "Создать аренду")}
           </Button>
         }
       />
@@ -265,7 +280,7 @@ export default function RentalsList({
             tenantId={tenantId}
             entityType="rental"
             entityId={docRental.rental.id}
-            entityLabel={`Rental — ${docRental.customerName}`}
+            entityLabel={`${tr("Rental", "Аренда")} — ${docRental.customerName}`}
             onClose={() => setDocRental(null)}
           />
         </div>
@@ -311,29 +326,29 @@ export default function RentalsList({
       {rows.length === 0 ? (
         <EmptyState
           icon={<KeyRound className="h-5 w-5" />}
-          title="No rentals yet"
-          description="Create your first rental to get started."
+          title={tr("No rentals yet", "Аренд пока нет")}
+          description={tr("Create your first rental to get started.", "Создайте первую аренду.")}
           action={
             <Button onClick={() => setShowModal(true)}>
-              <Plus className="h-4 w-4" /> Create rental
+              <Plus className="h-4 w-4" /> {tr("Create rental", "Создать аренду")}
             </Button>
           }
         />
       ) : (
         <Card className="overflow-hidden">
-          <CardHeader title="Rental history" count={rows.length} />
+          <CardHeader title={tr("Rental history", "Все аренды")} count={rows.length} />
           <Table>
             <thead>
               <tr>
-                <TH>Customer</TH>
-                <TH>Vehicle</TH>
-                <TH>Period</TH>
-                <TH className="text-right">Rate</TH>
-                <TH className="text-right">Total</TH>
-                <TH className="text-right">Balance</TH>
-                <TH>Status</TH>
-                <TH>Actions</TH>
-                <TH>Docs</TH>
+                <TH>{tr("Customer", "Клиент")}</TH>
+                <TH>{tr("Vehicle", "Машина")}</TH>
+                <TH>{tr("Period", "Срок")}</TH>
+                <TH className="text-right">{tr("Rate", "Цена за день")}</TH>
+                <TH className="text-right">{tr("Total", "Итого")}</TH>
+                <TH className="text-right">{tr("Balance", "Долг")}</TH>
+                <TH>{tr("Status", "Статус")}</TH>
+                <TH>{tr("Actions", "Действия")}</TH>
+                <TH>{tr("Docs", "Документы")}</TH>
               </tr>
             </thead>
             <tbody>
@@ -357,7 +372,7 @@ export default function RentalsList({
                     {formatDate(r.rental.startDate)}
                     <span className="text-ink-3"> → </span>
                     {formatDate(r.rental.returnDate)}
-                    <div className="text-[11px] text-ink-3">{r.rental.totalDays} days</div>
+                    <div className="text-[11px] text-ink-3">{tr(`${r.rental.totalDays} days`, `${r.rental.totalDays} дн.`)}</div>
                   </TD>
                   <TD className="whitespace-nowrap text-right tnum">{formatCurrency(r.rental.dailyRate)}</TD>
                   <TD className="whitespace-nowrap text-right font-medium text-ink tnum">
@@ -367,13 +382,13 @@ export default function RentalsList({
                     {r.rental.balanceDue > 0 ? (
                       <span className="font-medium text-danger">{formatCurrency(r.rental.balanceDue)}</span>
                     ) : (
-                      <span className="text-success">Paid</span>
+                      <span className="text-success">{tr("Paid", "Оплачено")}</span>
                     )}
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[r.rental.status] ?? "neutral"}>
                       <span className={r.rental.status === "cancelled" ? "line-through" : undefined}>
-                        {r.rental.status}
+                        {STATUS_LABEL[r.rental.status] ? tr(...STATUS_LABEL[r.rental.status]) : r.rental.status}
                       </span>
                     </Badge>
                     <div className="mt-1"><TarsStateBadge status={r.rental.status} tarsDocumentNumber={r.rental.tarsDocumentNumber} tarsStatus={r.rental.tarsStatus} /></div>
@@ -390,8 +405,8 @@ export default function RentalsList({
                           ? "bg-brand-50 text-brand-700"
                           : "text-ink-3 hover:bg-sunken hover:text-ink-2"
                       )}
-                      aria-label="Documents"
-                      title="Documents"
+                      aria-label={tr("Documents", "Документы")}
+                      title={tr("Documents", "Документы")}
                     >
                       <Paperclip className="h-4 w-4" />
                     </button>

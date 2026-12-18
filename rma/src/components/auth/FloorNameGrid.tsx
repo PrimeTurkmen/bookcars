@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import type { FloorMember } from "@/modules/admin/floor-queries";
+import { useTr } from "@/platform/i18n/client";
 
 export function FloorNameGrid({
   tenantSlug,
@@ -16,6 +17,7 @@ export function FloorNameGrid({
   tenantSlug: string;
   members: FloorMember[];
 }) {
+  const tr = useTr();
   // Which button is signing in (disables the whole grid), and the last error.
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -27,7 +29,7 @@ export function FloorNameGrid({
     const result = await signIn("floor-name", { userId, tenantSlug, redirect: false });
     if (result?.error || !result?.ok) {
       setBusy(null);
-      setError("Sign-in failed. Contact your administrator.");
+      setError(tr("Sign-in failed. Contact your administrator.", "Не удалось войти. Обратитесь к администратору."));
       return;
     }
     // Same destination the password/telegram flows resolve to for sales staff.
@@ -37,7 +39,7 @@ export function FloorNameGrid({
   if (members.length === 0) {
     return (
       <p className="rounded-card border border-line bg-surface px-4 py-6 text-center text-[17px] text-ink-2">
-        Nobody to show here yet.
+        {tr("Nobody to show here yet.", "Список пока пуст.")}
       </p>
     );
   }
@@ -59,7 +61,7 @@ export function FloorNameGrid({
             className="flex flex-col items-start gap-1 rounded-card border border-line bg-surface px-4 py-5 text-left transition hover:border-ink-3 disabled:opacity-50"
           >
             <span className="text-[17px] font-semibold text-ink">
-              {busy === m.userId ? "Signing in…" : m.name}
+              {busy === m.userId ? tr("Signing in…", "Входим…") : m.name}
             </span>
             <span className="rounded-full bg-sunken px-2 py-0.5 text-[13px] text-ink-2">
               {m.roleLabel}

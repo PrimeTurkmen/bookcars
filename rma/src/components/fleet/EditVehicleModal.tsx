@@ -181,12 +181,12 @@ export function EditVehicleModal({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Colour</Label><Input name="colour" defaultValue={vehicle.colour ?? ""} className="w-full" /></div>
-          <div><Label>Registration expiry</Label><Input name="registrationExpiry" type="date" defaultValue={vehicle.registrationExpiry ?? ""} className="w-full" /></div>
+          <div><Label>{lang === "ru" ? "Цвет" : "Colour"}</Label><Input name="colour" defaultValue={vehicle.colour ?? ""} className="w-full" /></div>
+          <div><Label>{lang === "ru" ? "Регистрация действует до" : "Registration expiry"}</Label><Input name="registrationExpiry" type="date" defaultValue={vehicle.registrationExpiry ?? ""} className="w-full" /></div>
         </div>
 
         <div>
-          <Label>VIN / chassis number</Label>
+          <Label>{lang === "ru" ? "VIN / номер кузова" : "VIN / chassis number"}</Label>
           <Input name="vin" defaultValue={vehicle.vin ?? ""} minLength={17} maxLength={17} className="w-full" />
         </div>
 
