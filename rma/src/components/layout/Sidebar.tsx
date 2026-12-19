@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { hostAgnosticSignOut } from "@/lib/auth/host-agnostic-sign-out";
-import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt,  } from "lucide-react";
+import { LayoutDashboard, Users, MessageSquare, Car, CalendarDays, CalendarRange, RotateCcw, ShieldAlert, Settings, Menu, X, Briefcase, ClipboardList, ListChecks, UserCog, Bot, LifeBuoy, Palette, FileText, Search, Inbox, KeyRound, LogOut, Activity, Sun, GitFork, Siren, Phone, Globe, Receipt, Mail } from "lucide-react";
 import { normalizeModules, type ModuleId } from "@/platform/tenant-modules";
 import { authText } from "@/lib/i18n/ru";
 import { t, type Lang } from "@/platform/i18n/dict";
@@ -191,19 +191,23 @@ function MobileNavItem({
 const SETTINGS_LINKS: {
   href: string;
   label: string;
+  ru: string;
   icon: React.ElementType;
   absolute?: boolean;
+  slugs?: string[];
 }[] = [
-  { href: "/settings/branding", label: "Branding", icon: Palette },
-  { href: "/settings/website", label: "Website", icon: Globe },
-  { href: "/settings/team", label: "Team", icon: UserCog },
-  { href: "/settings/ai", label: "AI Provider", icon: Bot },
-  { href: "/settings/integrations", label: "Integrations", icon: Settings },
+  { href: "/settings/branding", label: "Branding", ru: "Оформление", icon: Palette },
+  { href: "/settings/website", label: "Website", ru: "Сайт", icon: Globe },
+  { href: "/settings/team", label: "Team", ru: "Команда", icon: UserCog },
+  // Company mailboxes on the tenant's own mail server (RMA's VDS only).
+  { href: "/settings/mail", label: "Mail", ru: "Почта", icon: Mail, slugs: ["rma"] },
+  { href: "/settings/ai", label: "AI Provider", ru: "ИИ-провайдер", icon: Bot },
+  { href: "/settings/integrations", label: "Integrations", ru: "Интеграции", icon: Settings },
   // WhatsApp line pairing renders inside the tenant shell
   // ([tenantSlug]/settings/lines) — the CRM navigation stays put.
-  { href: "/settings/lines", label: "WhatsApp lines", icon: Phone },
-  { href: "/settings/migration", label: "Migration", icon: ClipboardList },
-  { href: "/settings/support", label: "Support", icon: LifeBuoy },
+  { href: "/settings/lines", label: "WhatsApp lines", ru: "Линии WhatsApp", icon: Phone },
+  { href: "/settings/migration", label: "Migration", ru: "Перенос данных", icon: ClipboardList },
+  { href: "/settings/support", label: "Support", ru: "Поддержка", icon: LifeBuoy },
 ];
 
 export default function Sidebar({
@@ -343,9 +347,11 @@ export default function Sidebar({
               <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-3">
                 {t(lang, "nav.settings")}
               </div>
-              {SETTINGS_LINKS.map((link) => (
-                <NavItem key={link.href} {...link} {...navCtx} />
-              ))}
+              {SETTINGS_LINKS.filter((link) => !link.slugs || link.slugs.includes(tenantSlug)).map(
+                (link) => (
+                  <NavItem key={link.href} href={link.href} icon={link.icon} absolute={link.absolute} label={lang === "ru" ? link.ru : link.label} {...navCtx} />
+                )
+              )}
             </div>
           )}
         </nav>
