@@ -13,12 +13,15 @@ EX=(--exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=.next --e
     --exclude=/verification/ --exclude=.playwright-cli/ --exclude=/tmp/)
 rsync -ac --delete "${EX[@]}" "$tmp"/ rma-vps:/opt/rma-crm/platform/
 MIGRATE=0; [[ "${1:-}" == "--migrate" ]] && MIGRATE=1
-ssh -o BatchMode=yes -o ServerAliveInterval=30 rma-vps "MIGRATE=$MIGRATE bash -s" <<'REMOTE'
+# One id per deploy: pages left open from an older build see the mismatch and reload
+# instead of calling Server Actions the new build no longer has ("Failed to find Server Action").
+DPL="$(git rev-parse --short=12 HEAD)-$(date -u +%Y%m%d%H%M%S)"
+ssh -o BatchMode=yes -o ServerAliveInterval=30 rma-vps "MIGRATE=$MIGRATE DPL=$DPL bash -s" <<'REMOTE'
 set -euo pipefail
 cd /opt/rma-crm/platform
 if [ "$MIGRATE" = 1 ]; then python3 scripts/with-rma-service-env.py npm run -s migrate; fi
 rm -rf .next-build
-NEXT_DIST_DIR=.next-build python3 scripts/with-rma-service-env.py npm run -s build > /tmp/rma-build.log 2>&1 \
+NEXT_DEPLOYMENT_ID=$DPL NEXT_DIST_DIR=.next-build python3 scripts/with-rma-service-env.py npm run -s build > /tmp/rma-build.log 2>&1 \
   || { echo "build failed, live site untouched"; tail -30 /tmp/rma-build.log; exit 1; }
 systemctl stop rma-crm
 rm -rf .next-old; mv .next .next-old; mv .next-build .next
