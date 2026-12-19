@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy the renewed mail.rma.network certificate into the mail container
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rma-crm/platform/deploy/rma-mail-cert-sync.sh
